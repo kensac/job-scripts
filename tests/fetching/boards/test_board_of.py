@@ -366,6 +366,80 @@ CASES = [
         "https://careers.pageuppeople.com/513/cw/en-us/rss",
         "513",
     ),
+    # Oracle Recruiting: a candidate experience page or a posting names its
+    # site by number (2026-12-14: Fortinet's CX_2001, American Express's CX_1).
+    (
+        "https://edel.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001",
+        "oracle",
+        "https://edel.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/"
+        "recruitingCEJobRequisitions?siteNumber=CX_2001",
+        "edel/CX_2001",
+    ),
+    (
+        "https://egug.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/25025473",
+        "oracle",
+        "https://egug.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/"
+        "recruitingCEJobRequisitions?siteNumber=CX_1",
+        "egug/CX_1",
+    ),
+    # Taleo: any page of a careersection reduces to that section's search
+    # (2026-12-14).
+    (
+        "https://uhg.taleo.net/careersection/10000/mysubmissions.ftl?lang=en",
+        "taleo",
+        "https://uhg.taleo.net/careersection/10000/jobsearch.ftl?lang=en",
+        "uhg/10000",
+    ),
+    (
+        "https://weyerhaeuser.taleo.net/careersection/10000/joblist.ftl",
+        "taleo",
+        "https://weyerhaeuser.taleo.net/careersection/10000/jobsearch.ftl?lang=en",
+        "weyerhaeuser/10000",
+    ),
+    (
+        "https://textron.taleo.net/careersection/textron/jobdetail.ftl?job=338801&lang=en&portal=101430233",
+        "taleo",
+        "https://textron.taleo.net/careersection/textron/jobsearch.ftl?lang=en&portal=101430233",
+        "textron/textron",
+    ),
+]
+
+# URLs a format's matcher accepts that are not its listings page: Avature
+# reads any page of a tenant's avature.net host, but a portal's sign-in page,
+# its root and a posting reduce to its search, and a filtered search to the
+# whole one (2026-12-14). The resolver reduces these before it pulls them.
+READER_PAGES = [
+    (
+        "https://jackhenry.avature.net/careers/Login",
+        "avature",
+        "https://jackhenry.avature.net/careers/SearchJobs",
+        "jackhenry",
+    ),
+    (
+        "https://delta.avature.net/talentcommunities/",
+        "avature",
+        "https://delta.avature.net/talentcommunities/SearchJobs",
+        "delta",
+    ),
+    (
+        "https://westrockta.avature.net/en_US/careers/SearchJobs/?1331=4732336&1331_format=779"
+        "&listFilterMode=1&folderRecordsPerPage=10&",
+        "avature",
+        "https://westrockta.avature.net/en_US/careers/SearchJobs",
+        "westrockta",
+    ),
+    (
+        "https://bloomberg.avature.net/careers/JobDetail/Senior-Engineer/12345",
+        "avature",
+        "https://bloomberg.avature.net/careers/SearchJobs",
+        "bloomberg",
+    ),
+    (
+        "https://careers.lululemon.com/en_US/careers/SearchJobs/?jobOffset=10",
+        "avature",
+        "https://careers.lululemon.com/en_US/careers/SearchJobs",
+        "careers.lululemon.com",
+    ),
 ]
 
 
@@ -380,7 +454,16 @@ def test_a_stored_url_reduces_to_its_formats_listings_url(url, name, listings_ur
     assert formats.kind(board.listings_url) == name
 
 
-@pytest.mark.parametrize("url, name, listings_url, slug", CASES)
+@pytest.mark.parametrize("url, name, listings_url, slug", READER_PAGES)
+def test_a_page_the_reader_matches_reduces_to_its_listings_url(url, name, listings_url, slug):
+    board_format = next(f for f in formats.FORMATS if f.name == name)
+    assert board_format.board_of is not None
+    board = board_format.board_of(url)[0]
+    assert (board.listings_url, board.slug) == (listings_url, slug)
+    assert formats.kind(url) == formats.kind(board.listings_url) == name
+
+
+@pytest.mark.parametrize("url, name, listings_url, slug", CASES + READER_PAGES)
 def test_a_listings_url_reduces_to_itself(url, name, listings_url, slug):
     board_format = next(f for f in formats.FORMATS if f.name == name)
     assert board_format.board_of is not None
@@ -440,6 +523,17 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://www.tal.net/vx/candidate/jobboard/vacancy/3/feed",
         "https://www.csod.com/ux/ats/careersite/23/home",
         "https://linde.csod.com/services/x/career-site/v1/careersites/23",
+        # An Oracle site under the tenant's own name is read off its page,
+        # and a bare Fusion host names no site.
+        "https://eicl.fa.em5.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CORP",
+        "https://egug.fa.us2.oraclecloud.com/",
+        # A bare Avature host names no portal, and a page the tenant named
+        # itself may be its search (Two Sigma's OpenRoles), read as it is.
+        "https://delta.avature.net/",
+        "https://twosigma.avature.net/careers/OpenRoles",
+        # A Taleo host's sitemap and search call are no section's page.
+        "https://uhg.taleo.net/careersection/sitemap.jss?portalCode=10000&lang=en",
+        "https://uhg.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=1",
     ],
 )
 def test_a_platform_page_that_names_no_tenant_reduces_to_nothing(url):

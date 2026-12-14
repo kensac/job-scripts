@@ -8,9 +8,11 @@ from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup, Tag
 
 from core.fetching.boards.common import (
+    Board,
     PartialPull,
     paced_get,
     posting_from_listing,
+    url_segments,
 )
 from core.fetching.posting import JobPosting
 
@@ -31,6 +33,46 @@ def is_avature_listing(host: str, path: str) -> bool:
     """Whether a listings URL is an Avature search page: any page on a
     tenant's avature.net host, or the search page's own path on any other."""
     return host.endswith(f".{AVATURE_DOMAIN}") or bool(AVATURE_SEARCH.fullmatch(path))
+
+
+# A portal page in a locale names it first: /en_US/careers/SearchJobs.
+_AVATURE_LOCALE = re.compile(r"[a-z]{2}_[A-Z]{2}")
+# The pages every portal serves under Avature's own names that are not its
+# search: sign-in and registration, a posting, a saved job (Jack Henry,
+# Delta, Bloomberg, Smurfit Westrock, 2026-12-14). A tenant may name its
+# search page itself (Two Sigma's OpenRoles), so a page not listed here is
+# taken as the search page it may be, and its reader decides.
+_AVATURE_PORTAL_PAGES = frozenset({"Login", "Register", "JobDetail", "FolderDetail", "SaveJob"})
+# The portal's search page under Avature's own name, which every portal read
+# serves except where the tenant renamed it (Two Sigma's answers 404).
+_AVATURE_DEFAULT_SEARCH = "SearchJobs"
+
+
+def avature_board_of(url: str) -> tuple[Board, ...]:
+    """The search page of the portal a URL is on. A search page is itself,
+    its filters and paging dropped: a filtered search reads a slice of the
+    board (Smurfit Westrock's 32 of 837). On a tenant's avature.net host,
+    the portal's root, sign-in, registration or a posting reduces to the
+    portal's SearchJobs page."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    path = parsed.path.rstrip("/")
+    if AVATURE_SEARCH.fullmatch(parsed.path):
+        return (Board(f"https://{host}{path}", _avature_slug(host)),)
+    if not host.endswith(f".{AVATURE_DOMAIN}"):
+        return ()
+    segments = url_segments(path)
+    locale = segments[:1] if segments and _AVATURE_LOCALE.fullmatch(segments[0]) else []
+    rest = segments[len(locale) :]
+    if not rest or (len(rest) > 1 and rest[1] not in _AVATURE_PORTAL_PAGES):
+        return ()
+    search = "/".join([*locale, rest[0], _AVATURE_DEFAULT_SEARCH])
+    return (Board(f"https://{host}/{search}", _avature_slug(host)),)
+
+
+def _avature_slug(host: str) -> str:
+    """The tenant: its avature.net label, or the employer's own host."""
+    return host.removesuffix(f".{AVATURE_DOMAIN}")
 
 
 def read_avature(url: str, company: str) -> list[JobPosting]:

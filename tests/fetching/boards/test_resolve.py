@@ -266,6 +266,14 @@ def test_a_powered_by_link_is_read_as_the_career_site_it_names(web):
         ("https://acme.manatal.com/jobs/1234", Reason.UNSUPPORTED),
         ("https://app.teamtailor.com/companies/CoiP51vV6JY@na/dashboard", Reason.LOGIN),
         ("https://www.jazzhr.com/", Reason.PLATFORM_NO_TENANT),
+        # Paradox serves career sites only on employers' own domains: its
+        # tenant hosts are recruiters' sign-in, its asset hosts refuse.
+        ("https://darden.paradox.ai", Reason.PLATFORM_NO_TENANT),
+        ("https://olivia.paradox.ai", Reason.PLATFORM_NO_TENANT),
+        (
+            "https://cdn.sites.fedex.paradox.ai/common-libraries/font-awesome-4.7.0/css/font-awesome.min.css",
+            Reason.PLATFORM_NO_TENANT,
+        ),
         ("unresolved://unresolved_blossom", Reason.NOT_A_URL),
     ],
 )
@@ -588,3 +596,164 @@ def test_a_link_that_lands_on_a_platforms_own_site_names_no_board(web):
     pages["https://www.ycombinator.com/companies/rippling/jobs"] = Page("unused")
     found = resolve_board("https://acme.com/careers", "Acme")
     assert (found.listings_url, found.reason) == (None, Reason.NO_ATS)
+
+
+_ORACLE_HOST = "https://egug.fa.us2.oraclecloud.com"
+_ORACLE_SEARCH = "/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+_ORACLE_REQUISITIONS = {
+    "items": [
+        {
+            "TotalJobsCount": 1,
+            "requisitionList": [
+                {
+                    "Id": "25025473",
+                    "Title": "Engineer",
+                    "PrimaryLocation": "New York, NY",
+                    "PostedDate": "2026-12-01",
+                }
+            ],
+        }
+    ]
+}
+
+
+def test_an_oracle_tenants_bare_host_is_read_as_its_default_site(web):
+    pages, asked = web
+    # The bare host lands on the Fusion sign-in page, which names no site;
+    # the candidate experience root redirects to the default one (American
+    # Express's CX_1, 2026-12-14), whose page and URL name it.
+    pages[f"{_ORACLE_HOST}/"] = Page(
+        "<html>sign in</html>", url=f"{_ORACLE_HOST}/fscmUI/faces/AtkHomePageWelcome"
+    )
+    pages[f"{_ORACLE_HOST}/hcmUI/CandidateExperience/"] = Page(
+        '<base href="/hcmUI/CandidateExperience/en/sites/CX_1" data-sitenumber="CX_1"/>',
+        url=f"{_ORACLE_HOST}/hcmUI/CandidateExperience/en/sites/CX_1",
+    )
+    pages[f"{_ORACLE_HOST}{_ORACLE_SEARCH}"] = _json(_ORACLE_REQUISITIONS)
+    found = resolve_board(f"{_ORACLE_HOST}/", "American Express")
+    assert (found.listings_url, found.format, found.postings) == (
+        f"{_ORACLE_HOST}{_ORACLE_SEARCH}?siteNumber=CX_1",
+        "oracle",
+        1,
+    )
+    assert found.url == f"{_ORACLE_HOST}/"
+    assert asked[0] == f"{_ORACLE_HOST}/hcmUI/CandidateExperience/"
+
+
+def test_an_oracle_site_under_its_own_name_is_read_as_its_number(web):
+    pages, _ = web
+    carnival = "https://eicl.fa.em5.oraclecloud.com"
+    pages[f"{carnival}/hcmUI/CandidateExperience/en/sites/CORP"] = Page(
+        '<base href="/hcmUI/CandidateExperience/en/sites/CORP" data-sitenumber="CX_4001"/>'
+    )
+    pages[f"{carnival}{_ORACLE_SEARCH}"] = _json(_ORACLE_REQUISITIONS)
+    found = resolve_board(f"{carnival}/hcmUI/CandidateExperience/en/sites/CORP", "Carnival")
+    assert (found.listings_url, found.via) == (
+        f"{carnival}{_ORACLE_SEARCH}?siteNumber=CX_4001",
+        "page",
+    )
+
+
+# Jack Henry's search page, 2026-12-14, trimmed to its portal, its count and
+# one result.
+_AVATURE_SEARCH = """<html><head><meta content="12" name="avature.portal.id"/></head><body>
+<div class="list-controls__legend">1-6 of 1 results</div>
+<article class="article article--result"><div class="article__header">
+<div class="article__header__text"><h3 class="article__header__text__title">
+<a href="https://jackhenry.avature.net/careers/JobDetail/Accounts-Payable-Coordinator-II/17479">
+Accounts Payable Coordinator II</a></h3>
+<div class="article__header__text__subtitle"><span>Posted 28-Sep-2026</span></div>
+</div></div></article></body></html>"""
+
+
+def test_an_avature_sign_in_page_is_read_as_its_portals_search(web):
+    pages, asked = web
+    # The sign-in page carries the portal's tag and no results, so read as
+    # it is it would pass as an empty board.
+    pages["https://jackhenry.avature.net/careers/Login"] = Page(
+        '<html><head><meta content="12" name="avature.portal.id"/></head></html>'
+    )
+    pages["https://jackhenry.avature.net/careers/SearchJobs"] = Page(_AVATURE_SEARCH)
+    found = resolve_board("https://jackhenry.avature.net/careers/Login", "Jack Henry")
+    assert (found.listings_url, found.via, found.postings) == (
+        "https://jackhenry.avature.net/careers/SearchJobs",
+        "url",
+        1,
+    )
+    assert asked == ["https://jackhenry.avature.net/careers/SearchJobs"]
+
+
+def test_a_filtered_avature_search_is_read_whole(web):
+    pages, asked = web
+    pages["https://jackhenry.avature.net/careers/SearchJobs"] = Page(_AVATURE_SEARCH)
+    found = resolve_board(
+        "https://jackhenry.avature.net/careers/SearchJobs/?1331=4732336&listFilterMode=1",
+        "Jack Henry",
+    )
+    assert found.listings_url == "https://jackhenry.avature.net/careers/SearchJobs"
+    assert asked == ["https://jackhenry.avature.net/careers/SearchJobs"]
+
+
+def test_a_partial_pull_that_read_no_posting_is_not_a_board(web):
+    pages, _ = web
+    # Delta's talent communities, 2026-12-14: rows that join a pipeline,
+    # with no posting to read, so the reader's pull is partial and empty.
+    pages["https://delta.avature.net/talentcommunities/SearchJobs"] = Page(
+        '<html><head><meta content="92" name="avature.portal.id"/></head><body>'
+        '<article class="article article--result"><h3><a>Aircraft Operations</a></h3>'
+        '<a class="button" href="https://delta.avature.net/talentcommunities/Login?jobId=28030">'
+        "Join</a></article></body></html>"
+    )
+    found = resolve_board("https://delta.avature.net/talentcommunities/", "Delta")
+    assert found.listings_url is None
+    assert found.reason == Reason.NOT_VERIFIED
+    assert "read no posting" in (found.detail or "")
+
+
+def test_a_page_on_a_paradox_career_site_is_its_list(web):
+    pages, _ = web
+    pages["https://careers.fedex.com/"] = Page(
+        '<link rel="stylesheet" href="https://cdn.sites.fedex.paradox.ai/'
+        'fedex-prod-careersites/63532af707/main.css">'
+    )
+    state = {"jobSearch": {"params": {"page_size": 100}, "totalJob": 0, "jobs": []}}
+    pages["https://careers.fedex.com/jobs/page/1"] = Page(
+        f"<script>\nwindow.__PRELOAD_STATE__ = {json.dumps(state)};\n</script>"
+    )
+    found = resolve_board("https://careers.fedex.com/", "FedEx")
+    assert (found.listings_url, found.format, found.slug) == (
+        "https://careers.fedex.com/jobs/page/1",
+        "paradox",
+        "fedex",
+    )
+
+
+def test_a_teamtailor_widget_names_its_career_site_once_rendered(web, shown):
+    pages, _ = web
+    rendered_pages, _ = shown
+    widget = (
+        '<script src="https://scripts.teamtailor-cdn.com/widgets/eu-pink/jobs.js"></script>'
+        '<div class="teamtailor-jobs-widget" data-teamtailor-api-key="k"></div>'
+    )
+    pages["https://www.linaro.org/careers"] = Page(widget)
+    # Linaro's page as rendered, 2026-12-14: the widget lists the postings
+    # of the career site it reads.
+    rendered_pages["https://www.linaro.org/careers"] = Rendered(
+        "https://www.linaro.org/careers",
+        widget.replace(
+            "></div>",
+            '><a href="https://careers.linaro.org/jobs/6900428-senior-engineer">Senior</a></div>',
+        ),
+        ("https://api.teamtailor.com/v1/jobs",),
+    )
+    pages["https://careers.linaro.org/jobs.rss"] = Page(
+        '<?xml version="1.0"?>\n<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">'
+        "<channel><title>Linaro</title></channel></rss>",
+        kind="application/rss+xml",
+    )
+    found = resolve_board("https://www.linaro.org/careers", "Linaro")
+    assert (found.listings_url, found.format, found.via) == (
+        "https://careers.linaro.org/jobs.rss",
+        "teamtailor",
+        "rendered page",
+    )

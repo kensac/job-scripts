@@ -11,6 +11,7 @@ import pytest
 from core.fetching import client
 from core.fetching.boards import formats
 from core.fetching.boards.common import PartialPull
+from core.fetching.boards.paradox import paradox_board_on_page
 from tests.fetching.boards.responses import BoardResponse
 
 _FEDEX = "https://careers.fedex.com/jobs/page/1"
@@ -120,3 +121,35 @@ def test_a_page_that_renders_no_paradox_search_fails_the_pull(monkeypatch):
     _serve(monkeypatch, lambda url: "<html><body>Jobs</body></html>")
     with pytest.raises(ValueError, match="renders no Paradox job search"):
         formats.fetch_listings("https://example.com/jobs/page/1", "Example")
+
+
+# careers.fedex.com's head, 2026-12-14: the career site loads Paradox's
+# bundle from the tenant's asset host.
+_FEDEX_HEAD = (
+    '<link rel="stylesheet" href="https://cdn.sites.fedex.paradox.ai/fedex-prod-careersites/'
+    '63532af707/main.css">'
+)
+
+
+def test_a_page_that_loads_paradoxs_career_site_bundle_is_a_career_site():
+    (board,) = paradox_board_on_page("https://careers.fedex.com/", _FEDEX_HEAD)
+    assert (board.listings_url, board.slug) == (_FEDEX, "fedex")
+    assert formats.kind(board.listings_url) == "paradox"
+
+
+@pytest.mark.parametrize(
+    "url, page",
+    [
+        # Darden's careers page links its recruiters' Paradox sign-in, and
+        # a careers page can load Paradox's shared icons; neither is a list.
+        ("https://www.darden.com/careers/", '<a href="https://darden.paradox.ai/">Apply</a>'),
+        (
+            "https://careers.acme.com/",
+            '<link href="https://cdn.sites.paradox.ai/common-libraries/font-awesome/all.css">',
+        ),
+        # The asset host itself is not the career site.
+        ("https://cdn.sites.fedex.paradox.ai/x.css", _FEDEX_HEAD),
+    ],
+)
+def test_a_page_that_does_not_load_the_bundle_names_no_career_site(url, page):
+    assert paradox_board_on_page(url, page) == ()

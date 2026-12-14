@@ -6,13 +6,17 @@ shape: a careers page on the platform's own host, a posting, an embed
 script, or the employer's own careers page with the board linked or framed
 inside it. `resolve_board` tries, in order, and stops at the first answer:
 
-0. A URL some reader already matches is verified as it stands.
+0. A URL some reader already matches is verified as it stands, unless its
+   format reduces it to another listings URL (a filtered Avature search, a
+   portal's sign-in page), which goes to step 1.
 1. A URL on a reader's own host is reduced by that format's `board_of`
-   (formats.py), whatever page of the platform it is. A platform's
-   "powered by" link goes to step 2 with the career site it names. A host
-   that cannot carry an employer's board (social media, a job aggregator, a
-   shared document, an ATS with no reader, a platform's own site) is
-   answered with its `Reason` without a fetch.
+   (formats.py), whatever page of the platform it is. A URL that names no
+   board but whose format names the page that does (`board_page`: an
+   Oracle tenant's bare host, a platform's "powered by" link) goes to step
+   2 with that page. A host that cannot carry an employer's board (social
+   media, a job aggregator, a shared document, an ATS with no reader, a
+   platform's own site, a platform that serves career sites only on
+   employers' own domains) is answered with its `Reason` without a fetch.
 2. Any other URL is fetched as the employer's page. Every URL in its HTML
    (links, frames, scripts, bare tenant hosts) goes through step 1, and a
    format whose tenant id only the page carries reads it (`board_on_page`).
@@ -34,8 +38,10 @@ resolved first, and the listing site's board is taken only where the site
 names no board of its own.
 
 A candidate is a board only once its reader has pulled it: a parse, of zero
-postings or more, is a board, and a failure is not. Nothing is invented: a
-candidate's tenant is always one a URL or a page named.
+postings or more, is a board, and a failure is not, nor is a partial pull
+that read no posting (rows the reader could not read are not a board's).
+Nothing is invented: a candidate's tenant is always one a URL or a page
+named.
 
 Nothing is written. `main` runs the resolver over a CSV of (name, url) rows
 and writes a JSON report for an administrator to apply:
@@ -64,7 +70,7 @@ from bs4 import BeautifulSoup
 
 from core.fetching import client
 from core.fetching.boards import rendered
-from core.fetching.boards.common import Board, PartialPull, paced_get, query_value, url_segments
+from core.fetching.boards.common import Board, PartialPull, paced_get, url_segments
 from core.fetching.boards.formats import FORMATS, SHEET_ERA, BoardFormat, format_for_url
 from core.fetching.posting import JobPosting
 
@@ -205,9 +211,13 @@ _PLATFORM_DOMAINS = (
     "join.com",
     "curately.ai",
 )
-# A platform's "powered by" link names the career site that carried it in
-# `utm_content`; that site is the employer's page (Teamtailor, 2026-11-28).
-_POWERED_BY = ("www.teamtailor.com",)
+# Platforms that serve career sites only on employers' own domains, so no
+# page on their own hosts names one: Paradox's <tenant>.paradox.ai is its
+# recruiters' sign-in (darden.paradox.ai, and olivia.paradox.ai, the host of
+# Paradox's own assistant that employers' pages embed: Hubbell's), and
+# cdn.sites.<tenant>.paradox.ai serves assets and refuses anything else
+# (2026-12-14). The career site is found from the employer's page.
+_EMPLOYER_HOSTED = {"paradox.ai": "Paradox serves its career sites on employers' own domains"}
 # A platform's own site, by the first label of the host: its marketing site,
 # its app, its marketing pages. A URL there is not a customer's board.
 _PLATFORM_SITES = frozenset({"www", "app", "info"})
@@ -410,18 +420,27 @@ def resolve_board(url: str, company: str = "") -> Resolution:
     if parsed.scheme not in ("http", "https") or "." not in host:
         return Resolution(url, reason=Reason.NOT_A_URL)
     own = format_for_url(url)
-    if own is not SHEET_ERA:
+    if own is not SHEET_ERA and not _reduced_elsewhere(url, own):
         return _verify_listings_url(url, own, company)
     candidates = boards_of(url)
     if candidates:
         return _first_board(url, candidates, "url", company)
-    if host in _POWERED_BY and (site := query_value(parsed.query, "utm_content")):
+    page = next((p for f in FORMATS if f.board_page is not None and (p := f.board_page(url))), None)
+    if page is not None:
         # The answer is for the stored URL, which the report names as old_url.
-        return replace(_from_page(f"https://{site}/", company), url=url)
+        return replace(_from_page(page, company), url=url)
     no_board = _reason_from_host(url)
     if no_board is not None:
         return no_board
     return _from_page(url, company)
+
+
+def _reduced_elsewhere(url: str, own: BoardFormat) -> bool:
+    """Whether a URL a reader matches is, by its format's own reduction,
+    another listings URL: a filtered search, or a page of the board that
+    is not its listings page."""
+    boards = own.board_of(url) if own.board_of is not None else ()
+    return bool(boards) and all(board.listings_url != url for board in boards)
 
 
 def _verify_listings_url(url: str, own: BoardFormat, company: str) -> Resolution:
@@ -443,6 +462,9 @@ def _reason_from_host(url: str) -> Resolution | None:
         return Resolution(url, reason=Reason.AGGREGATOR, detail=_domain(host))
     if _listed_domain(host, _DOCUMENTS):
         return Resolution(url, reason=Reason.DOCUMENT, detail=_domain(host))
+    hosted = _listed_domain(host, _EMPLOYER_HOSTED)
+    if hosted:
+        return Resolution(url, reason=Reason.PLATFORM_NO_TENANT, detail=_EMPLOYER_HOSTED[hosted])
     unsupported = _listed_domain(host, _UNSUPPORTED_ATS)
     if unsupported:
         return Resolution(url, reason=Reason.UNSUPPORTED, detail=_UNSUPPORTED_ATS[unsupported])
@@ -620,6 +642,8 @@ def _verify(board_format: BoardFormat, board: Board, company: str) -> Resolution
                 board.listings_url, company or board.slug
             )
     except PartialPull as pulled:
+        if not pulled.postings:
+            return f"{board.listings_url}: a partial pull that read no posting"
         postings, partial = pulled.postings, True
     except _BudgetSpent:
         return Resolution(

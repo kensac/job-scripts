@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from urllib.parse import parse_qs, urlparse, urlunparse
 
 from core.fetching.boards.common import (
+    Board,
     PartialPull,
     iso_posted_timestamp,
     paced_get,
@@ -72,3 +74,70 @@ def read_oracle(url: str, company: str) -> list[JobPosting]:
             if offset < total:
                 raise PartialPull(out)
             return out
+
+
+ORACLE_DOMAIN = "oraclecloud.com"
+# The requisitions search every site of a tenant is read through.
+_ORACLE_SEARCH = "/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+# A Fusion Applications tenant: eicl.fa.em5.oraclecloud.com.
+_ORACLE_TENANT = re.compile(r"([a-z0-9-]+)\.fa\.(?:[a-z0-9-]+\.)*oraclecloud\.com")
+# Any page of a candidate experience site: its search, a posting, its root.
+_ORACLE_SITE_PAGE = re.compile(r"/hcmUI/CandidateExperience/[A-Za-z_-]+/sites/([^/]+)")
+# A site number as Oracle assigns it: CX, CX_1, CX_1001 (every site of the
+# three tenants read on 2026-12-14). A site's URL may carry a name the
+# tenant chose instead (Carnival's CORP, whose site number is CX_4001); the
+# search answers to it too, but only the number is the site's identity, so
+# a named site is read off its page.
+_ORACLE_SITE_NUMBER = re.compile(r"CX(?:_\d+)?")
+# The site number every candidate experience page declares on its <base>.
+_ORACLE_PAGE_SITE = re.compile(r"""data-sitenumber=["'](CX(?:_\d+)?)["']""")
+# The candidate experience root, which redirects to the tenant's default
+# site: CX_1 at American Express, CX_2001 at Fortinet and Carnival's CORP
+# (CX_4001), each the active site its site list orders first, with sequence
+# number 0 (recruitingCESites, 2026-12-14).
+_ORACLE_ROOT = "/hcmUI/CandidateExperience/"
+
+
+def _oracle_board(host: str, site: str) -> Board:
+    tenant = _ORACLE_TENANT.fullmatch(host)
+    label = tenant.group(1) if tenant else host.split(".")[0]
+    return Board(f"https://{host}{_ORACLE_SEARCH}?siteNumber={site}", f"{label}/{site}")
+
+
+def oracle_board_of(url: str) -> tuple[Board, ...]:
+    """The requisitions search of the site a candidate experience page, a
+    posting or the search itself names by its site number."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if not host.endswith(f".{ORACLE_DOMAIN}"):
+        return ()
+    if parsed.path == _ORACLE_SEARCH:
+        site = (parse_qs(parsed.query).get("siteNumber") or [""])[0]
+    else:
+        page = _ORACLE_SITE_PAGE.match(parsed.path)
+        site = page.group(1) if page else ""
+    return (_oracle_board(host, site),) if _ORACLE_SITE_NUMBER.fullmatch(site) else ()
+
+
+def oracle_board_on_page(url: str, text: str) -> tuple[Board, ...]:
+    """The site a candidate experience page declares, for a URL that names
+    the site by the tenant's own name for it."""
+    host = urlparse(url).netloc.lower()
+    if not _ORACLE_TENANT.fullmatch(host):
+        return ()
+    found = _ORACLE_PAGE_SITE.search(text)
+    return (_oracle_board(host, found.group(1)),) if found else ()
+
+
+def oracle_board_page(url: str) -> str | None:
+    """The candidate experience root of a tenant whose URL names no site:
+    its bare host, which lands on the Fusion sign-in page. Oracle redirects
+    the root to the tenant's default site. A URL that names a site, by
+    number or by name, is read as it is."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if not _ORACLE_TENANT.fullmatch(host) or _ORACLE_SITE_PAGE.match(parsed.path):
+        return None
+    if parsed.path.startswith("/hcmRestApi/"):
+        return None
+    return f"https://{host}{_ORACLE_ROOT}"
