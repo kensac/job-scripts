@@ -136,6 +136,7 @@ from core.fetching.boards.jobvite import JOBVITE_BOARD, JOBVITE_HOST, jobvite_bo
 from core.fetching.boards.join import JOIN_COMPANIES, JOIN_HOST, join_board_of, read_join
 from core.fetching.boards.lever import LEVER_API, lever_board_of, read_lever
 from core.fetching.boards.markdown import read_markdown
+from core.fetching.boards.oleeo import OLEEO_FEED, oleeo_board_of, oleeo_tenant, read_oleeo
 from core.fetching.boards.oracle import read_oracle
 from core.fetching.boards.pageup import PAGEUP_FEED, PAGEUP_HOST, pageup_board_of, read_pageup
 from core.fetching.boards.paradox import PARADOX_FIRST_PAGE, read_paradox
@@ -558,6 +559,16 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=acquiretm_board_of,
+    ),
+    # Oleeo job boards, on <tenant>.tal.net; the listings URL is a board's
+    # Atom feed, held to the count its search list states.
+    BoardFormat(
+        "oleeo",
+        lambda a: oleeo_tenant(a.host) is not None and bool(OLEEO_FEED.fullmatch(a.path)),
+        read_oleeo,
+        needs_company=True,
+        authoritative=True,
+        board_of=oleeo_board_of,
     ),
     BoardFormat(
         "jazzhr",

@@ -210,6 +210,23 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         ("https://myjobs.adp.com/sempra/cx/job-details?reqId=5001235893806", "sheet_era"),
         ("https://myjobs.adp.com/public/staffing/v1/career-site/sempra", "sheet_era"),
         ("https://myjobs.adp.com/public", "sheet_era"),
+        (
+            "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-1/brand-7/"
+            "candidate/jobboard/vacancy/3/feed",
+            "oleeo",
+        ),
+        ("https://lazard-careers.tal.net/vx/candidate/jobboard/vacancy/2/feed", "oleeo"),
+        # An Oleeo board's search list, and a posting, are not its feed.
+        (
+            "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-1/brand-7/"
+            "candidate/jobboard/vacancy/3/adv/",
+            "sheet_era",
+        ),
+        (
+            "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-ext/brand-7/"
+            "candidate/so/pm/1/pl/3/opp/25568-Quality-Director/en-GB",
+            "sheet_era",
+        ),
         # An ADP career center page, and a posting on it, are not the API.
         (
             "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html"
@@ -343,6 +360,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "rippling",
         "adp",
         "adp_myjobs",
+        "oleeo",
         "paylocity",
         "acquiretm",
         "ukg",
@@ -407,6 +425,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "jibe",
         "lever",
         "markdown",
+        "oleeo",
         "oracle",
         "paylocity",
         "acquiretm",
@@ -471,6 +490,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "ibm",
         "icims",
         "lever",
+        "oleeo",
         "oracle",
         "paylocity",
         "acquiretm",
@@ -535,6 +555,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "icims",
         "jibe",
         "lever",
+        "oleeo",
         "oracle",
         "paylocity",
         "acquiretm",
