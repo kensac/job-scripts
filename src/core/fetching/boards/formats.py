@@ -14,8 +14,10 @@ not yet a listings URL into one a reader here accepts.
 Order matters only where matchers overlap. Most formats are recognised by a
 platform host they own; a few run on employers' own domains and are
 recognised by a path alone on any host (Avature, Jibe, SuccessFactors,
-Eightfold, BrassRing, Teamtailor, Radancy, Phenom, Markdown), so a
+Eightfold, BrassRing, Teamtailor, Radancy, Paradox, Phenom, Markdown), so a
 host-specific format that could share such a path must stay ahead of it.
+Coveo also runs on employers' domains, where nothing in the URL marks it, so
+its format names each careers page (`boards.coveo.COVEO_PAGES`).
 """
 
 from __future__ import annotations
@@ -27,6 +29,13 @@ from urllib.parse import urlparse
 
 from core.fetching.ats.adp import ADP_HOSTS, ADP_REQUISITIONS
 from core.fetching.ats.adp_myjobs import MYJOBS_HOST, MYJOBS_PAGE, MYJOBS_SITE
+from core.fetching.ats.csod import CSOD_PAGE, csod_corp
+from core.fetching.boards.acquiretm import (
+    ACQUIRETM_HOME,
+    acquiretm_board_of,
+    acquiretm_tenant,
+    read_acquiretm,
+)
 from core.fetching.boards.adp import adp_board_of, read_adp
 from core.fetching.boards.adp_myjobs import adp_myjobs_board_of, read_adp_myjobs
 from core.fetching.boards.amazon import read_amazon
@@ -62,8 +71,11 @@ from core.fetching.boards.clearcompany import (
     clearcompany_board_on_page,
     read_clearcompany,
 )
+from core.fetching.boards.cognizant import COGNIZANT_FEED, COGNIZANT_HOST, read_cognizant
 from core.fetching.boards.comeet import COMEET_BOARD, COMEET_HOST, comeet_board_of, read_comeet
 from core.fetching.boards.common import BOARD_NOT_FOUND, Board, url_segments
+from core.fetching.boards.coveo import is_coveo_page, read_coveo
+from core.fetching.boards.csod import csod_board_of, read_csod
 from core.fetching.boards.curately import (
     CURATELY_HOST,
     CURATELY_SEARCH,
@@ -84,6 +96,7 @@ from core.fetching.boards.dover import (
     read_dover,
 )
 from core.fetching.boards.eightfold import eightfold_board_of, read_eightfold
+from core.fetching.boards.eog import EOG_HOST, EOG_SEARCH, read_eog
 from core.fetching.boards.freshteam import (
     FRESHTEAM_DOMAIN,
     FRESHTEAM_FEED,
@@ -128,8 +141,10 @@ from core.fetching.boards.jobvite import JOBVITE_BOARD, JOBVITE_HOST, jobvite_bo
 from core.fetching.boards.join import JOIN_COMPANIES, JOIN_HOST, join_board_of, read_join
 from core.fetching.boards.lever import LEVER_API, lever_board_of, read_lever
 from core.fetching.boards.markdown import read_markdown
+from core.fetching.boards.oleeo import OLEEO_FEED, oleeo_board_of, oleeo_tenant, read_oleeo
 from core.fetching.boards.oracle import read_oracle
 from core.fetching.boards.pageup import PAGEUP_FEED, PAGEUP_HOST, pageup_board_of, read_pageup
+from core.fetching.boards.paradox import PARADOX_FIRST_PAGE, read_paradox
 from core.fetching.boards.paycom import PAYCOM_BOARD, PAYCOM_HOST, paycom_board_of, read_paycom
 from core.fetching.boards.paycor import PAYCOR_FEED, PAYCOR_HOST, paycor_board_of, read_paycor
 from core.fetching.boards.paylocity import (
@@ -165,6 +180,18 @@ from core.fetching.boards.rippling import (
     rippling_board_of,
     rippling_board_on_page,
 )
+from core.fetching.boards.selectminds import (
+    SELECTMINDS_DOMAIN,
+    SELECTMINDS_SEARCH,
+    read_selectminds,
+    selectminds_board_of,
+)
+from core.fetching.boards.shopify import SHOPIFY_HOST, SHOPIFY_JOBS, read_shopify
+from core.fetching.boards.sitecore_search import (
+    SITECORE_HOST,
+    SITECORE_SEARCH,
+    read_sitecore_search,
+)
 from core.fetching.boards.smartrecruiters import (
     SMARTRECRUITERS_API,
     read_smartrecruiters,
@@ -178,6 +205,12 @@ from core.fetching.boards.successfactors import (
 )
 from core.fetching.boards.talentlyft import TALENTLYFT_DOMAIN, read_talentlyft, talentlyft_board_of
 from core.fetching.boards.taleo import TALEO_SECTION, read_taleo
+from core.fetching.boards.taleo_business import (
+    TBE_DOMAIN,
+    TBE_FEED,
+    read_taleo_business,
+    taleo_business_board_of,
+)
 from core.fetching.boards.teamtailor import (
     TEAMTAILOR_FEED,
     read_teamtailor,
@@ -362,6 +395,16 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
     ),
+    # Taleo Business Edition: a career site's RSS feed on its data center's
+    # host; the tenant is the feed's `org` and `cws` query.
+    BoardFormat(
+        "taleo_business",
+        lambda a: a.host.endswith(TBE_DOMAIN) and bool(TBE_FEED.fullmatch(a.path)),
+        read_taleo_business,
+        needs_company=True,
+        authoritative=True,
+        board_of=taleo_business_board_of,
+    ),
     BoardFormat(
         "ukg",
         lambda a: bool(UKG_HOST.fullmatch(a.host) and UKG_SEARCH.fullmatch(a.path)),
@@ -428,6 +471,31 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
     ),
+    # One Indeed-style XML feed of every posting, held to the count its list
+    # page states. The site is Cognizant's own build, so its host is the mark.
+    BoardFormat(
+        "cognizant",
+        lambda a: a.host == COGNIZANT_HOST and bool(COGNIZANT_FEED.fullmatch(a.path)),
+        read_cognizant,
+        needs_company=True,
+        authoritative=True,
+    ),
+    # One server-rendered page of every role, held to the count it states.
+    BoardFormat(
+        "shopify",
+        lambda a: a.host == SHOPIFY_HOST and a.path.rstrip("/") == SHOPIFY_JOBS,
+        read_shopify,
+        needs_company=True,
+        authoritative=True,
+    ),
+    # EOG's SmartSearch portal: one page of every opening, no count.
+    BoardFormat(
+        "eog",
+        lambda a: a.host == EOG_HOST and a.path.lower() == EOG_SEARCH,
+        read_eog,
+        needs_company=True,
+        authoritative=True,
+    ),
     # SuccessFactors Career Site Builder also runs on employer domains.
     BoardFormat(
         "successfactors",
@@ -476,6 +544,15 @@ FORMATS = (
         authoritative=True,
         board_of=adp_myjobs_board_of,
     ),
+    # Sitecore Search's Discover API, on Sitecore's regional hosts; the
+    # listings URL's query names the widget, token endpoint and locale.
+    BoardFormat(
+        "sitecore_search",
+        lambda a: bool(SITECORE_HOST.fullmatch(a.host) and SITECORE_SEARCH.fullmatch(a.path)),
+        read_sitecore_search,
+        needs_company=True,
+        authoritative=True,
+    ),
     # BrassRing runs on sjobs.brassring.com and employer hosts (jobs.ubs.com).
     BoardFormat(
         "brassring",
@@ -491,6 +568,36 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=paylocity_board_of,
+    ),
+    # AcquireTM: a tenant's career center home page, whose grid pages by
+    # posting its own form back.
+    BoardFormat(
+        "acquiretm",
+        lambda a: acquiretm_tenant(a.host) is not None and a.path.lower() == ACQUIRETM_HOME,
+        read_acquiretm,
+        needs_company=True,
+        authoritative=True,
+        board_of=acquiretm_board_of,
+    ),
+    # Oleeo job boards, on <tenant>.tal.net; the listings URL is a board's
+    # Atom feed, held to the count its search list states.
+    BoardFormat(
+        "oleeo",
+        lambda a: oleeo_tenant(a.host) is not None and bool(OLEEO_FEED.fullmatch(a.path)),
+        read_oleeo,
+        needs_company=True,
+        authoritative=True,
+        board_of=oleeo_board_of,
+    ),
+    # Cornerstone OnDemand career sites, on <corp>.csod.com; the listings URL
+    # is the site's page, whose context carries the search's token and cloud.
+    BoardFormat(
+        "csod",
+        lambda a: csod_corp(a.host) is not None and bool(CSOD_PAGE.fullmatch(a.path)),
+        read_csod,
+        needs_company=True,
+        authoritative=True,
+        board_of=csod_board_of,
     ),
     BoardFormat(
         "jazzhr",
@@ -524,6 +631,16 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=pinpoint_board_of,
+    ),
+    # SelectMinds (Oracle Taleo Social Sourcing): the tenant's search page,
+    # which names the search its pages walk.
+    BoardFormat(
+        "selectminds",
+        lambda a: a.host.endswith(f".{SELECTMINDS_DOMAIN}") and a.path == SELECTMINDS_SEARCH,
+        read_selectminds,
+        needs_company=True,
+        authoritative=True,
+        board_of=selectminds_board_of,
     ),
     BoardFormat(
         "breezy",
@@ -747,6 +864,16 @@ FORMATS = (
         authoritative=True,
         board_of=curately_board_of,
     ),
+    # Coveo serves from employers' own hosts on paths they chose, and only the
+    # careers page's body says Coveo, so the format names each careers page
+    # known to carry its configuration (boards.coveo.COVEO_PAGES).
+    BoardFormat(
+        "coveo",
+        lambda a: is_coveo_page(a.host, a.path),
+        read_coveo,
+        needs_company=True,
+        authoritative=True,
+    ),
     # A YC company's jobs page: its rows name the company.
     BoardFormat(
         "ycombinator",
@@ -761,6 +888,15 @@ FORMATS = (
         "radancy",
         lambda a: bool(RADANCY_SEARCH.fullmatch(a.path)),
         read_radancy,
+        needs_company=True,
+        authoritative=True,
+    ),
+    # Paradox career sites run on employer domains. The list's first page,
+    # /jobs/page/1, is the marker: /jobs alone is every careers site's.
+    BoardFormat(
+        "paradox",
+        lambda a: a.path == PARADOX_FIRST_PAGE,
+        read_paradox,
         needs_company=True,
         authoritative=True,
     ),

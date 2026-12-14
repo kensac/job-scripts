@@ -17,6 +17,7 @@ from core.fetching.ats.apple import Apple
 from core.fetching.ats.ashby import Ashby
 from core.fetching.ats.brassring import BrassRing
 from core.fetching.ats.common import UNSUPPORTED, AtsResolver, AtsResult, Status
+from core.fetching.ats.csod import Csod
 from core.fetching.ats.eightfold import EIGHTFOLD, Eightfold
 from core.fetching.ats.gem import Gem
 from core.fetching.ats.goldman import Goldman
@@ -54,6 +55,7 @@ RESOLVERS: list[AtsResolver] = [
     AdpMyJobs(),
     Ukg(),
     BrassRing(),
+    Csod(),
     # Two that match by host alone, where the host proves the site: an
     # Eightfold posting on eightfold.ai, and Google's careers site.
     EIGHTFOLD,

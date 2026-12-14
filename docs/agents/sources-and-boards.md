@@ -1243,6 +1243,39 @@ its leading number, title, number, title; the code is the one its "Job
 Number" cell names; and no place is read, because the location column cannot
 be told from the job type's.
 
+**A Taleo Business Edition career site is read from its RSS feed.** TBE is
+not a careersection: a tenant is an `org` and a career site number `cws` in
+the query, on an instance of a data center's host
+(`https://phe.tbe.taleo.net/phe03/...`). The listings URL is the site's feed,
+`https://<data center>.tbe.taleo.net/<instance>/ats/servlet/Rss?org=<org>&cws=<cws>`
+(kind `taleo_business`): one document of every posting the site lists, each
+with its whole text, its place and its requisition id, unpaged and with no
+count. The site's search (`/ats/careers/v2/searchResults`) is server rendered
+ten rows a page, states no count, and pages through a next link bound to the
+session cookie its first page sets. Walked to its end, it listed the feed's
+requisitions one for one on nine tenants on 2026-12-13: Tucson Medical
+Center 326, Recology 93, NVR 69, 1199SEIU Funds 54, Costco's internships 26,
+Seneca College 19, ALLETE 19, Alexandria Real Estate Equities 18 and
+Conservation International 12. So a
+pull is authoritative, and a row it cannot read (no title or link) makes it
+partial. The feed links the older `requisition.jsp?org=&cws=&rid=`, which
+redirects to the posting, `/ats/careers/v2/viewRequisition?org=&cws=&rid=`,
+the spelling the catalog and the aggregators hold; `read_taleo_business`
+builds that from the link, whose host and instance are the tenant's own even
+when the feed was asked on another instance and redirected. The posting page
+is server rendered with JobPosting JSON-LD, so no resolver is needed; a
+requisition the site no longer lists (Costco's 11001 and 11021) or never had
+answers 200 with "This job has moved or is no longer available." A feed item's `pubDate` is later than the page's
+`datePosted` (Alexandria's requisition 1394: 19 November against 5 October),
+so no date is read. The place is the item's city, state and country; its
+`location` is the tenant's own label ("Newnham Campus", "1148 - Recology Eel
+River - Fortuna") and is read only where no city is given. An org that left
+its instance, and a `cws` the org does not have, redirect to an HTML error
+page, which fails the pull. The feed's title is the tenant's legal name
+("ALEXANDRIA REAL ESTATE EQUITIES, INC. Job Feed"), so the source names its
+company. `board_of` reduces any page of a career site (search, posting,
+`jobSearch.jsp`) to its feed.
+
 **A paged pull is held to its distinct postings, not its rows.** A sort with
 ties lets each page request order the tied rows afresh, so a pass can return
 exactly the stated count while serving some rows twice and others never.
@@ -1391,6 +1424,63 @@ SuccessFactors Career Portal and Avature), so a Radancy source there would
 read the same postings under second URLs. Vivmark's site answers every plain
 request with a Cloudflare challenge and is not a source.
 
+**A Paradox career site is read from its own server-rendered pages.**
+Paradox career sites run on employers' hosts (assets on
+`cdn.sites.<tenant>.paradox.ai`: FedEx's `careers.fedex.com`, Darden's support
+center `dardenrscjobs.recruiting.com`), and the listings URL is the list's
+first page, `https://<host>/jobs/page/1` (kind `paradox`): `/jobs` alone is
+every careers site's path, and the reader fails a page that renders no
+Paradox search. The site's search call, `/api/get-jobs`, answers 403 "Access
+Denied" outside its page, so each page `/jobs/page/<n>` is read for the state
+the server renders into it, `window.__PRELOAD_STATE__.jobSearch`: `totalJob`,
+the parameters the site applied and the page's `jobs`. The pull asks
+`page_size=100` and title order (`sort_by=title&sort_order=asc`): a site caps
+the size and echoes the one it used (FedEx 100, Darden 10), and the default
+order, most recent first, moved under a walk of FedEx and served 13 postings
+twice. `totalJob` counts the search index, and each page serves its slice of
+the index less postings the site does not show: on 2026-12-13 FedEx stated
+3,015 and its 31 pages served 2,985, short by zero to fourteen a page, the
+same 2,985 on two walks in title order, and its sitemap named 2,987, the
+2,985 and two its pages did not list. So a pull is complete when it read every
+page the count and size imply, found rows on each, and met no posting twice;
+a hole or a repeat is partial. Darden's support center read 23 of a stated
+23. Rows carry the title, places and the posting's path
+(`/<slug>/job/<id>`); posting pages are server rendered with JobPosting
+JSON-LD, so the static tier reads them. FedEx's rows apply through Workday
+tenants and through Paradox; the career site is the one list holding both.
+Darden's restaurant jobs are applied for in Paradox's chat and have no list.
+
+**A Coveo careers page is read through the search it configures, and the
+format names each such page.** Coveo is a hosted search index an employer's
+careers page asks from the browser. The listings URL is that page
+(`https://careers.slb.com/job-listing`, kind `coveo`), on the employer's own
+host at a path the employer chose, and nothing in the URL says Coveo: only the
+page's body does. A path marker would claim every employer's `/job-listing`,
+so the format matches the pages in `boards.coveo.COVEO_PAGES`, by host and
+path, and a page is added there once it is seen to carry the configuration.
+The pull reads that configuration first, from the hidden inputs the page's
+own search script reads (`organizationId`, `accessToken`, the public search
+key, `searchHub` and `searchsource`), and a page missing any of them fails
+the pull rather than reading as an empty board. The search is
+`POST https://<organization>.org.coveo.com/rest/search/v2?organizationId=<organization>`
+with the key as a bearer token, the hub, and the page's own
+`@source=="<source>"` query; without the source the organization's index
+answered 313,577 results. The first reply states `totalCount`, pages of up to
+1,000 advance by the results returned, and a pull holding fewer distinct
+postings than the count is `PartialPull`. Measured 2026-12-13: SLB stated 982
+and every walk read 982 distinct postings in one request. A result's title
+and `clickUri` (the posting page) are Coveo's own; its place, date and text
+are fields each organization names. SLB's are `city` and `country`,
+`jobposteddate` in milliseconds and `description`, the whole body as HTML
+wrapped in CDATA. The server-rendered posting page shows that body between
+its title block and its footer (6 of 6 sampled), so it is stored with the
+title and place, and ingest does not fetch the page. The page's JobPosting
+JSON-LD is not valid JSON (an unescaped quote); no tier reads it. 90 of SLB's
+982 results are early-careers program pages, one per country
+(`jobdescription.aspx?id=<program>&location='<country>|Multi-Location'`),
+with no body and no date. They store no text, and their pages show only the
+title and place.
+
 **A board that publishes every posting in one document is read from that
 document, never from its search.** Google's careers feed
 (`https://www.google.com/about/careers/applications/jobs/feed.xml`, kind
@@ -1408,6 +1498,51 @@ from replicas that disagree. Its rows name Google, YouTube or DeepMind, all
 hired through Google's site, so the source names the company. Before writing a
 paged reader for a big employer, look for a feed the site publishes for job
 search engines.
+
+Cognizant's is an Indeed-style XML feed
+(`https://careers.cognizant.com/<edition>/jobs/xml/`, kind `cognizant`; store
+`global-en`), a `<source>` of `<job>` rows with title, date (RFC 822),
+requisition id, primary place, category and remote type: 1,840 postings and
+about 10 MB on 2026-12-13. Every edition of the site (global-en, us-en,
+india-en, apj-ph and the rest) answers the same postings, each linking them
+under its own edition, and `?rss=true`, which the page's link adds, changes
+nothing. `iter_board_xml` reads it a row at a time, so the pull holds the
+bytes and one posting, not the tree. The feed states no count; the site's
+list page (`/<edition>/jobs/`) does, on its results grid
+(`#js-job-search-results[data-results]`), and the pull asks it once and is
+partial short of it; a list page without the grid fails the pull. Matched on
+2026-12-13: the feed's 1,840 equalled the grid's 1,840 on all eight editions,
+and a walk of all 184 list pages (10 a page) found 1,820 distinct postings,
+every one in the feed (the walk's order shifts between pages, so it is no
+listing). The feed's description is not the whole posting: the page adds an
+"Additional employment information" section (pay note, sponsorship), so no
+text is stored and the static tier reads the server-rendered page. The site
+is Cognizant's own ASP.NET build: its page names no platform, its scripts
+are its own `/phb/` bundle and cdnjs, the feed's publisher is Cognizant, and
+no other host in the catalog or a web search serves the path, so the host is
+the matcher.
+
+**A single employer's careers page that lists every opening at once is read
+from that page.** Each is one server-rendered GET, unpaged, needs its company
+and is authoritative (2026-12-13):
+
+| Kind | Listings URL | Completeness | Matched on |
+|---|---|---|---|
+| `shopify` | `https://www.shopify.com/careers/jobs` | the status line, "119 roles"; short of it is partial | 119 rows, the careers sitemap's 119 one for one |
+| `eog` | `https://careers.eogresources.com/process_jobsearch.asp` | none stated: the page is the whole board | 45 rows; the advanced search by state (CO 6, ND 1, OH 4, TX 34) and by employment status (regular 37, temporary 8) each named exactly those 45 |
+
+A Shopify row names its title and place by id (`aria-labelledby`,
+`aria-describedby`) and may show a teaser between them, which is neither. Its
+posting page (`/careers/<slug>_<uuid>`) carries its schema.org JobPosting as
+microdata, not JSON-LD, which does not matter: the static tier reads the
+page's text, 9,616 characters with every section for an account executive
+role. Rows carry no date. EOG's portal is SmartSearch's (its scripts and
+privacy link), with no other tenant found in the catalog or on the web, so
+its host is the matcher too. A row links `jobdetails.asp?jo_num=<n>&apply=yes&`
+and the posting is `jobdetails.asp?jo_num=<n>`, the same page; the row's date
+is month first. An empty search leaves the results section without rows, so
+a page without the section fails the pull. A made-up `jo_num` answers 200
+with an empty page, so a closure comes only from the pull.
 
 **A board that builds its own next link is followed, never paged by hand.**
 Avature has no listings API: a tenant's search page is server-rendered HTML in
@@ -1517,6 +1652,98 @@ skipped. A row carries only the opening of the text; the posting page
 JSON-LD, so the static tier reads it, and a closed posting redirects to
 `/Recruiting/Jobs/JobNotFound`.
 
+**A SelectMinds board is its search page, walked through the search that
+page creates.** SelectMinds (Oracle Taleo Social Sourcing) serves each tenant
+on `<tenant>.referrals.selectminds.com`, and the listings URL is
+`https://<tenant>.referrals.selectminds.com/jobs/search` (kind
+`selectminds`). Every visit to it redirects to a new search of its own,
+`/jobs/search/<id>`, a server-rendered page of ten rows whose results area
+names the id (`data-jsid`), the count (`.total_results`) and the page count
+(`#jPaginateNumPages`, written `15.0`). `read_selectminds` reads the id its
+own first page names and walks `/jobs/search/<id>/page<N>` to the stated page
+count, as the page's pager does; the pages need no cookie. A pull holding
+fewer distinct postings than the count raises `PartialPull`, and a page
+without the results area fails the pull rather than reading as an empty
+board. An empty search states 0 results and `0.0` pages. Measured 2026-12-13,
+two walks, matched on `.total_results`: Targa Resources 142 in 15 pages. Its
+`/sitemap-seo` lists landing pages and no postings, so the count is the only
+check. A row carries the title, the posting link and its first place, with
+"and 5 additional locations" where it has more; the suffix is dropped and the
+other places are on the posting page only. Its summary is cut short and it has
+no date, so neither is read. The posting, `/jobs/<slug>-<id>`, is server
+rendered without JSON-LD (`div.job_description`, every place, the post date
+and requisition number), and the static tier reads it whole: 6,042
+characters for a Targa posting, its description to the last qualification.
+So the format has no resolver. A made-up id answers 404.
+
+**A Sitecore Search board is its Discover call, and the listings URL names
+the widget, the token and the locale.** Sitecore Search (Discover) is a
+hosted index a careers site asks from the browser, on Sitecore's regional
+hosts (`discover-euc1.sitecorecloud.io` is eu-central-1). The listings URL is
+the search call, `https://<discover host>/discover/v2/<domain id>` (kind
+`sitecore_search`; the host and path are the mark), and its query names what
+the call cannot: `widget`, the widget id (`rfk_id`) the site's search page
+asks; `token`, the site's own endpoint that hands out the bearer token; and
+`language` and `country`, the locale the domain is configured for, which
+Discover checks (ASML's domain answers 400 to `nl`). ASML's board is
+`https://discover-euc1.sitecorecloud.io/discover/v2/126200477?widget=asml_job_search&token=https://www.asml.com/api/search-token&language=en&country=us`.
+A pull first POSTs `{"force": false}` to the token endpoint, as the page
+does, and gets `{"accessToken": <JWT>}`, a day's token scoped to the domain;
+without it Discover answers 401. The search asks the widget's `content`
+entity by `offset`, at most 100 a request (1,000 is a 400), and the first
+reply states `total_item`; pages advance by the items returned, and a pull
+holding fewer distinct postings than the count is `PartialPull`. Discover
+reports a widget's problem inside a 200 (`errors`, such as `uri_not_found`
+for a page context it does not know, which is why no page context is sent),
+and that fails the pull, as does a reply without the widget. Measured
+2026-12-13: ASML stated 877 and two walks read 877 distinct postings, 734 of
+`job_type` Fix (the careers page lists these) and 143 internships; the
+site's `job_posting-sitemap.xml` named 880, 875 of them the same. An item's
+`name`, `url` and `description` are Discover's content attributes; its place
+(`job_location`) and day (`job_date_posted`, written without a zone and read
+in UTC) are attributes ASML's domain names, and another domain may name them
+otherwise. ASML's posting pages
+(`/en/careers/find-your-job/<slug>-j<8 digits>`) answer 404 with an empty
+script shell, in Chrome too, so the item's description, the posting's whole
+body as HTML from its introduction to the closing "Inclusion and diversity"
+section, is the only text there is: it is stored with the title and place,
+and ingest never fetches the page. A re-check's fetch of that page reads no
+text (the static tier refuses the 404, and the browser renders nothing), so
+it records a failed fetch, not a verdict; closures come from the complete
+pull. No resolver reads a single posting back.
+
+**A Cornerstone OnDemand (csod) career site is read through the search its
+page makes, on the cloud its page names.** The listings URL is the site's
+page, `https://<corp>.csod.com/ux/ats/careersite/<site>/home?c=<corp>`
+(kind `csod`). The page is a script shell whose `csod.context` carries a
+bearer token, the regional search cloud (`https://eu-fra.api.csod.com/` for
+Linde) and the site's culture; a site id the tenant does not have answers 200
+with an error page and no context, which fails the pull. The search is
+`POST {cloud}rec-job-search/external/jobs` with that token and the whole body
+the page sends: without `careerSitePageId` and the empty filters it answers
+200 with `totalCount` 0, which would read as an empty board. `pageNumber` is
+one-based, `pageSize` 100 (1,000 answered all of Linde in one page),
+every page states `totalCount`, and a page past the last is empty. A pull
+holding fewer distinct requisitions than the count raises `PartialPull`.
+Measured 2026-12-13, two walks, matched on the count: Linde 722 of 722. Every
+culture the site offers answered the same 722, so one is read, the page's
+own. Rows carry the title, places and `postingEffectiveDate`, written in the
+culture asked (`12/11/2026` in en-US, `2026-12-11` in fr-CA), so only those
+spellings are read as dates. Their `externalDescription` is the description
+section with its markup stripped, which is not the posting, so no text is
+stored. A posting is `/ux/ats/careersite/<site>/home/requisition/<id>?c=<corp>`
+(the older `/ats/careersite/JobDetails.aspx?id=<id>&site=<site>` redirects
+there), a script shell, so the `csod` resolver reads the page's job ad,
+`/Services/API/ATS/CareerSite/<site>/JobRequisitions/<id>`, with a token
+from the site's page: the tenant's ad template with the description in it,
+the whole text the page shows (Linde: 4,676 to 6,163 characters). Every
+requisition the site does not show answers that call 200 with `"status":
+400`, and the page reads "This job is not available": a cancelled one, one
+still open but not posted here (`jobDetails` gave 9 of 35 sampled unlisted
+requisitions status 2, the status of every listed one) and a made-up id
+alike. So the
+resolver never calls a posting closed; the board pull does.
+
 **A board whose sort ties is read in the order of its key.** A BrassRing site
 (IBM Kenexa, on `sjobs.brassring.com` or an employer host such as
 `jobs.ubs.com`) is listed by its own search page,
@@ -1535,15 +1762,71 @@ Each site is its own board, and a posting's URL carries the site it was
 listed under: UBS's sites 5012 and 5155 list 565 of the same requisitions
 under different URLs, so add one of them.
 
-**Oleeo (`*.tal.net`) is not a board format.** Its Atom feed,
-`/vx/candidate/jobboard/vacancy/<n>/feed`, is public but carries only the
-title and link. On 2026-11-01 nine of eleven finance tenants answered their
-search page with a captcha ("Quick Check Needed", Oleeo Protect), and the
-posting pages their feeds link answered it too: Evercore's, Rothschild's and
-Perella Weinberg's on the first request, Jefferies' on three of seven requests
-spaced 20 seconds apart. No page tier reads past it, so those postings could
-not be checked. The two tenants with no captcha (Morgan Stanley's and
-BlackRock's campus sites) publish no feed.
+**An AcquireTM board is its home page, paged by posting the page's own form
+back exactly as received.** AcquireTM serves each tenant on
+`<tenant>.acquiretm.com`, and the listings URL is
+`https://<tenant>.acquiretm.com/home.aspx` (kind `acquiretm`). The page is an
+ASP.NET form holding the first page of a GridView of open positions, the
+count in its status message ("40 positions found.") and a pager whose links
+call `__doPostBack('<grid>', 'Page$<n>')`. `read_acquiretm` makes each later
+page the way a browser does: it sends back every field of the form it was
+just given, in order and unchanged, with only `__EVENTTARGET` and
+`__EVENTARGUMENT` set as that call sets them, and follows the pager while it
+links the next page (past ten pages the next ten are one "..." link).
+**One hidden field, `locationQuery`, carries a raw SQL query the vendor's
+page writes and reads back.** The reader never builds, edits, adds to or
+drops that field or any other; a change here must keep the postback a
+verbatim echo of the page's own form, and a reader that needed to alter it
+is not one to write. A pull holding fewer distinct postings than the count
+raises `PartialPull`, and a page without the grid and its count fails the
+pull rather than reading as an empty board: Amphenol's own tenant
+(`amphenol.acquiretm.com`) and Amphenol Sensors' list nothing in two other
+templates ("No Available Positions", "No postings are currently
+available"), and neither is read. Page size is the tenant's (25 at Amphenol
+Aerospace, 10 at Times Microwave and Amphenol ICC). Measured 2026-12-13, two
+walks, matched on the stated count: Amphenol Aerospace 40, Times Microwave
+Systems 47, Amphenol ICC 488 (49 pages) and Amphenol TCS 395. Every TCS
+posting id is also on ICC's board under ICC's host, so add ICC and not TCS.
+A row carries the title, the place written state first ("AZ, Mesa", stored
+"Mesa, AZ" as the posting page writes it) and the posted date, month first.
+The posting, `/job_details_clean.aspx?ID=<n>`, is server rendered with
+JobPosting JSON-LD and read by the static tier; an id the tenant does not
+list answers 200 with "Position not found or no longer available", 383
+characters, which the static gate sends on to the browser and the closed
+check reads. So the format has no resolver.
+
+**An Oleeo (`*.tal.net`) board is its Atom feed, held to the count its
+search list states.** The listings URL is the board's feed,
+`https://<tenant>.tal.net/vx/[<site segments>/]candidate/jobboard/vacancy/<n>/feed`
+(kind `oleeo`), one unpaged document of every opportunity the board lists,
+each with its title, link, publication date and the fields the tenant shows
+in its list (Precision Castparts: `City:` and `State:` lines). It states no
+count, so `read_oleeo` also reads the first page of the same board's search
+list, `.../vacancy/<n>/adv/`, which states "N results match" (or, empty,
+`no_results_message`) and links the feed it belongs to; a page that names
+another board's feed, or neither a count nor that notice, fails the pull. The
+pull is complete only when the feed holds exactly as many entries as the list
+counts. The count is of rows, not postings: four of Precision Castparts'
+opportunities are listed twice, identical in every field and adjacent, in the
+feed and in the list alike (and under every filter tried, Portland 67 rows
+for 65 opportunities), so on 2026-12-13 the list said 858, the feed held 858
+entries and a walk of the list read 858 rows, all three folding to the same
+854 opportunities; two pulls matched. The list is not the listing: it is
+paged by offset over a live board, a request per 100 rows, while the feed is
+one consistent document. Lazard's board, empty that day, answered an empty
+feed and the notice. Rows name no employer and carry no text. A posting,
+`/vx/mobile-0/appcentre-ext/brand-<b>/candidate/so/pm/1/pl/<n>/opp/<id>-<slug>/en-GB`,
+is server rendered without JSON-LD, and the static tier reads it whole: six
+of six Precision Castparts postings read 4,308 to 8,618 characters, the
+fields and the description about 1,000 characters in after the navigation,
+ending where the page in Chrome ends. So it has no resolver. An opportunity
+off the board answers 404 with 953 characters of chrome, under the static
+gate, or, posted internally, 200 with its page, so closures come from the
+pull. On 2026-11-01 nine of eleven finance tenants answered their search page
+with a captcha ("Quick Check Needed", Oleeo Protect), and their postings
+answered it too, Jefferies' on three of seven requests spaced 20 seconds
+apart; no page tier reads past it and such a board fails its pull on the
+list. Morgan Stanley's and BlackRock's campus sites publish no feed.
 
 ## A switched-off source holds no posting available
 

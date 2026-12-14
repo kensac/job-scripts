@@ -111,6 +111,30 @@ CASES = [
         "nuvitek",
     ),
     (
+        "https://targaresources.referrals.selectminds.com/jobs/general-maintenance-technician-4357",
+        "selectminds",
+        "https://targaresources.referrals.selectminds.com/jobs/search",
+        "targaresources",
+    ),
+    (
+        "https://targaresources.referrals.selectminds.com/jobs/search/1710986/page2",
+        "selectminds",
+        "https://targaresources.referrals.selectminds.com/jobs/search",
+        "targaresources",
+    ),
+    (
+        "https://amphenol-aerospace.acquiretm.com/job_details_clean.aspx?ID=2278",
+        "acquiretm",
+        "https://amphenol-aerospace.acquiretm.com/home.aspx",
+        "amphenol-aerospace",
+    ),
+    (
+        "https://timesmicrowave.acquiretm.com/search_clean.aspx",
+        "acquiretm",
+        "https://timesmicrowave.acquiretm.com/home.aspx",
+        "timesmicrowave",
+    ),
+    (
         "https://ats.rippling.com/en-CA/loop/jobs",
         "rippling",
         "https://ats.rippling.com/api/v2/board/loop/jobs",
@@ -143,6 +167,30 @@ CASES = [
         "ecbf2a64-52b7-4778-9d18-6461dbd43f0b",
     ),
     (
+        "https://phf.tbe.taleo.net/phf02/ats/careers/v2/viewRequisition?org=COSTCO&cws=41&rid=11006",
+        "taleo_business",
+        "https://phf.tbe.taleo.net/phf02/ats/servlet/Rss?org=COSTCO&cws=41",
+        "COSTCO",
+    ),
+    (
+        "https://phf.tbe.taleo.net/phf03/ats/careers/v2/viewRequisition?cws=41&org=NBF1199&rid=11425",
+        "taleo_business",
+        "https://phf.tbe.taleo.net/phf03/ats/servlet/Rss?org=NBF1199&cws=41",
+        "NBF1199",
+    ),
+    (
+        "https://chp.tbe.taleo.net/chp01/ats/careers/jobSearch.jsp?cws=1&org=RI",
+        "taleo_business",
+        "https://chp.tbe.taleo.net/chp01/ats/servlet/Rss?org=RI&cws=1",
+        "RI",
+    ),
+    (
+        "https://phe.tbe.taleo.net/phe03/ats/careers/v2/searchResults?org=ALEXANDRIARE&cws=40",
+        "taleo_business",
+        "https://phe.tbe.taleo.net/phe03/ats/servlet/Rss?org=ALEXANDRIARE&cws=40",
+        "ALEXANDRIARE",
+    ),
+    (
         "https://myjobs.adp.com/apply/cx/job-details?c=1046545&d=External&reqId=5001243135406",
         "adp_myjobs",
         "https://myjobs.adp.com/apply/cx?c=1046545&d=External",
@@ -153,6 +201,34 @@ CASES = [
         "adp_myjobs",
         "https://myjobs.adp.com/sempra/cx",
         "sempra",
+    ),
+    (
+        "https://pcctalentacquisitionportal.tal.net/vx/lang-en-GB/mobile-0/appcentre-ext/brand-7/"
+        "xf-4529f9c669c1/candidate/jobboard/vacancy/3/adv/?start=100",
+        "oleeo",
+        "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-ext/brand-7/"
+        "candidate/jobboard/vacancy/3/feed",
+        "pcctalentacquisitionportal",
+    ),
+    (
+        "https://PCCTalentAcquisitionPortal.tal.net/vx/mobile-0/appcentre-1/brand-7/"
+        "candidate/jobboard/vacancy/3",
+        "oleeo",
+        "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-1/brand-7/"
+        "candidate/jobboard/vacancy/3/feed",
+        "pcctalentacquisitionportal",
+    ),
+    (
+        "https://linde.csod.com/ux/ats/careersite/23/home/requisition/35186?c=linde",
+        "csod",
+        "https://linde.csod.com/ux/ats/careersite/23/home?c=linde",
+        "linde",
+    ),
+    (
+        "https://Linde.csod.com/ats/careersite/JobDetails.aspx?id=35186&site=23",
+        "csod",
+        "https://linde.csod.com/ux/ats/careersite/23/home?c=linde",
+        "linde",
     ),
     (
         "https://recruiting2.ultipro.com/TRI1026TAGE/JobBoard/ea99d9d7-8281-44bc-8c5b-2dd2b13104b9/"
@@ -316,12 +392,24 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4365966",
         "https://performancemanager4.successfactors.com/verp/vmod_v1/ui/extlib/jquery_3.5.1/jquery.js",
         "https://www.bamboohr.com/",
+        "https://referrals.selectminds.com/jobs/search",
+        "https://www.acquiretm.com",
+        "https://cdn.acquiretm.com/assets/Did You Know/22-088_EEOC_KnowYourRights_10_20.pdf",
         "https://boards.greenhouse.io/embed/job_board/js",
         "https://jobs.lever.co/",
         "https://www.ycombinator.com/jobs",
         "https://www.myworkdaysite.com/",
         "https://wd5.myworkdaysite.com/en-US/recruiting/sysco",
         "https://wd5.myworkdaysite.com/en-US/careers/sysco/syscocareers",
+        # A TBE page that names no career site, and TBE's own error pages.
+        "https://phe.tbe.taleo.net/phe03/ats/careers/v2/searchResults?org=ALEXANDRIARE",
+        "https://phe.tbe.taleo.net/errorpages/page_not_found_404.html.en",
+        "https://phe.tbe.taleo.net/dispatcher/servlet/DispatcherServlet?org=VPH&cws=42",
+        "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-ext/brand-7/candidate/"
+        "so/pm/1/pl/3/opp/25568-Quality-Director/en-GB",
+        "https://www.tal.net/vx/candidate/jobboard/vacancy/3/feed",
+        "https://www.csod.com/ux/ats/careersite/23/home",
+        "https://linde.csod.com/services/x/career-site/v1/careersites/23",
     ],
 )
 def test_a_platform_page_that_names_no_tenant_reduces_to_nothing(url):

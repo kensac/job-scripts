@@ -81,6 +81,18 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
             "https://textron.taleo.net/careersection/rest/jobboard/searchjobs?portal=8140753014",
             "sheet_era",
         ),
+        # A Taleo Business Edition career site's feed; its search page and
+        # postings are not.
+        ("https://phg.tbe.taleo.net/phg01/ats/servlet/Rss?org=NVRINC&cws=52", "taleo_business"),
+        (
+            "https://phe.tbe.taleo.net/phe03/ats/careers/v2/searchResults?org=ALEXANDRIARE&cws=40",
+            "sheet_era",
+        ),
+        (
+            "https://phe.tbe.taleo.net/phe03/ats/careers/v2/viewRequisition"
+            "?org=ALEXANDRIARE&cws=40&rid=1394",
+            "sheet_era",
+        ),
         ("https://jobs.apple.com/api/v1/search", "apple"),
         # Apple's public search page is not its API.
         ("https://jobs.apple.com/en-us/search", "sheet_era"),
@@ -90,6 +102,25 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         ("https://www.ibm.com/careers/search", "sheet_era"),
         ("https://higher.gs.com/results", "sheet_era"),
         ("https://www.google.com/about/careers/applications/jobs/feed.xml", "google"),
+        # Cognizant's feed under any edition of its site, with or without the
+        # query its page links; its list page and postings are not the feed.
+        ("https://careers.cognizant.com/global-en/jobs/xml/", "cognizant"),
+        ("https://careers.cognizant.com/us-en/jobs/xml/?rss=true", "cognizant"),
+        ("https://careers.cognizant.com/global-en/jobs/", "sheet_era"),
+        (
+            "https://careers.cognizant.com/global-en/jobs/00071297191/product-sales-consultant-back-up-exec/",
+            "sheet_era",
+        ),
+        # Shopify's list of roles, not a role.
+        ("https://www.shopify.com/careers/jobs", "shopify"),
+        (
+            "https://www.shopify.com/careers/dev-degree-2027_1c145a88-cc82-4728-b725-98184e494be3",
+            "sheet_era",
+        ),
+        # EOG's search, as its page spells it either way; a posting is not it.
+        ("https://careers.eogresources.com/process_jobsearch.asp", "eog"),
+        ("https://careers.eogresources.com/Process_jobsearch.asp", "eog"),
+        ("https://careers.eogresources.com/jobdetails.asp?jo_num=11412", "sheet_era"),
         # Google's search page and its old host's feed are not the listing.
         ("https://www.google.com/about/careers/applications/jobs/results", "sheet_era"),
         ("https://careers.google.com/jobs/feed.xml", "sheet_era"),
@@ -121,15 +152,36 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         # Avature page.
         ("https://fis.wd5.myworkdayjobs.com/wday/cxs/fis/SearchJobs/jobs", "workday"),
         ("https://magnifyyourtalent.com/searchjobs/", "sheet_era"),
+        # A Coveo careers page is known by name; another site's page at the
+        # same path is not, nor is a posting on the Coveo site.
+        ("https://careers.slb.com/job-listing", "coveo"),
+        ("https://careers.slb.com/job-listing/", "coveo"),
+        ("https://careers.example.com/job-listing", "sheet_era"),
+        ("https://careers.slb.com/jobdescription.aspx?id=EF18383-en_US%201", "sheet_era"),
         # A Radancy site's search call, on the employer's host and language.
         ("https://jobs.intuit.com/search-jobs/results", "radancy"),
         ("https://www.ccep.jobs/en/search-jobs/results", "radancy"),
+        ("https://careers.fedex.com/jobs/page/1", "paradox"),
+        ("https://dardenrscjobs.recruiting.com/jobs/page/1", "paradox"),
+        # A careers site's /jobs, or a later page of a list, is not the mark.
+        ("https://careers.fedex.com/jobs", "sheet_era"),
+        ("https://careers.fedex.com/jobs/page/2", "sheet_era"),
         # Its search page and its postings are not the call.
         ("https://jobs.intuit.com/search-jobs", "sheet_era"),
         (
             "https://jobs.intuit.com/job/san-diego/senior-staff-technical-program-manager/27595/104440833904",
             "sheet_era",
         ),
+        # Sitecore Search's Discover call, on its regional host.
+        (
+            "https://discover-euc1.sitecorecloud.io/discover/v2/126200477?widget=asml_job_search"
+            "&token=https://www.asml.com/api/search-token&language=en&country=us",
+            "sitecore_search",
+        ),
+        ("https://discover.sitecorecloud.io/discover/v2/11000", "sitecore_search"),
+        # Its other calls, and the site's search page, are not the search.
+        ("https://discover-euc1.sitecorecloud.io/discover/v2", "sheet_era"),
+        ("https://www.asml.com/en/careers/find-your-job", "sheet_era"),
         # A UKG board page and its postings are not the listings.
         (
             "https://recruiting.ultipro.com/SEA1007SEACO/JobBoard/7851737e-66c7-908f-77e9-6d69f4eb0ead/",
@@ -158,6 +210,15 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
             "staffing/v1/job-requisitions?cid=df63d239-d757-467d-9f34-72d69f021f8c",
             "adp",
         ),
+        # A SelectMinds tenant's search page; the search it redirects to,
+        # and a posting, are not.
+        ("https://targaresources.referrals.selectminds.com/jobs/search", "selectminds"),
+        ("https://targaresources.referrals.selectminds.com/jobs/search/1710986", "sheet_era"),
+        (
+            "https://targaresources.referrals.selectminds.com/jobs/general-maintenance-technician-4357",
+            "sheet_era",
+        ),
+        ("https://referrals.selectminds.com/jobs/search", "sheet_era"),
         ("https://myjobs.adp.com/sempra/cx", "adp_myjobs"),
         ("https://myjobs.adp.com/accesscorpcareers", "adp_myjobs"),
         ("https://myjobs.adp.com/apply/cx?c=1046545&d=External", "adp_myjobs"),
@@ -165,6 +226,32 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         ("https://myjobs.adp.com/sempra/cx/job-details?reqId=5001235893806", "sheet_era"),
         ("https://myjobs.adp.com/public/staffing/v1/career-site/sempra", "sheet_era"),
         ("https://myjobs.adp.com/public", "sheet_era"),
+        (
+            "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-1/brand-7/"
+            "candidate/jobboard/vacancy/3/feed",
+            "oleeo",
+        ),
+        ("https://lazard-careers.tal.net/vx/candidate/jobboard/vacancy/2/feed", "oleeo"),
+        # An Oleeo board's search list, and a posting, are not its feed.
+        (
+            "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-1/brand-7/"
+            "candidate/jobboard/vacancy/3/adv/",
+            "sheet_era",
+        ),
+        (
+            "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-ext/brand-7/"
+            "candidate/so/pm/1/pl/3/opp/25568-Quality-Director/en-GB",
+            "sheet_era",
+        ),
+        ("https://linde.csod.com/ux/ats/careersite/23/home?c=linde", "csod"),
+        ("https://linde.csod.com/ux/ats/careersite/23/home", "csod"),
+        # A csod posting, the site's API and the platform's own host are not a page.
+        (
+            "https://linde.csod.com/ux/ats/careersite/23/home/requisition/35186?c=linde",
+            "sheet_era",
+        ),
+        ("https://linde.csod.com/services/x/career-site/v1/careersites/23", "sheet_era"),
+        ("https://csod.com/ux/ats/careersite/23/home", "sheet_era"),
         # An ADP career center page, and a posting on it, are not the API.
         (
             "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html"
@@ -182,6 +269,16 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         ),
         # A Paylocity posting, and its empty job feed, are not the board.
         ("https://recruiting.paylocity.com/Recruiting/Jobs/Details/4476288", "sheet_era"),
+        # An AcquireTM tenant's home page; its postings, its search page and
+        # the platform's own site are not.
+        ("https://amphenol-aerospace.acquiretm.com/home.aspx", "acquiretm"),
+        ("https://amphenol-icc.acquiretm.com/Home.aspx", "acquiretm"),
+        (
+            "https://amphenol-aerospace.acquiretm.com/job_details_clean.aspx?ID=2278",
+            "sheet_era",
+        ),
+        ("https://amphenol.acquiretm.com/search_clean.aspx", "sheet_era"),
+        ("https://www.acquiretm.com/home.aspx", "sheet_era"),
         (
             "https://recruiting.paylocity.com/recruiting/v2/api/feed/jobs/"
             "acf634cc-bb17-43ff-950e-ad7dfb8b47de",
@@ -268,12 +365,16 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "oracle",
         "workable",
         "taleo",
+        "taleo_business",
         "apple",
         "bytedance",
         "icims",
         "ibm",
         "goldman",
         "google",
+        "cognizant",
+        "shopify",
+        "eog",
         "amazon",
         "successfactors",
         "successfactors_portal",
@@ -284,7 +385,10 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "rippling",
         "adp",
         "adp_myjobs",
+        "oleeo",
+        "csod",
         "paylocity",
+        "acquiretm",
         "ukg",
         "brassring",
         "bamboohr",
@@ -293,6 +397,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "jobvite",
         "pageup",
         "pinpoint",
+        "selectminds",
         "recruitee",
         "teamtailor",
         "paycom",
@@ -311,10 +416,13 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "sitecore_search",
         "radancy",
+        "paradox",
         "talentlyft",
         "join",
         "curately",
+        "coveo",
     } == formats.NEEDS_COMPANY
     # Every board that needs a company is one whose absence closes a posting.
     assert formats.NEEDS_COMPANY <= formats.AUTHORITATIVE
@@ -332,24 +440,31 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "avature",
         "brassring",
         "bytedance",
+        "csod",
         "eightfold",
         "gem",
         "goldman",
         "google",
+        "cognizant",
+        "shopify",
+        "eog",
         "greenhouse",
         "ibm",
         "icims",
         "jibe",
         "lever",
         "markdown",
+        "oleeo",
         "oracle",
         "paylocity",
+        "acquiretm",
         "phenom",
         "rippling",
         "smartrecruiters",
         "successfactors",
         "successfactors_portal",
         "taleo",
+        "taleo_business",
         "ukg",
         "workable",
         "workday",
@@ -359,6 +474,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "jobvite",
         "pageup",
         "pinpoint",
+        "selectminds",
         "recruitee",
         "teamtailor",
         "paycom",
@@ -377,10 +493,13 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "sitecore_search",
         "radancy",
+        "paradox",
         "talentlyft",
         "join",
         "curately",
+        "coveo",
         "ycombinator",
     }
     assert {name for name, board_format in by_name.items() if board_format.needs_company} == {
@@ -392,20 +511,27 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "avature",
         "brassring",
         "bytedance",
+        "csod",
         "eightfold",
         "gem",
         "goldman",
         "google",
+        "cognizant",
+        "shopify",
+        "eog",
         "ibm",
         "icims",
         "lever",
+        "oleeo",
         "oracle",
         "paylocity",
+        "acquiretm",
         "phenom",
         "rippling",
         "successfactors",
         "successfactors_portal",
         "taleo",
+        "taleo_business",
         "ukg",
         "workable",
         "workday",
@@ -415,6 +541,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "jobvite",
         "pageup",
         "pinpoint",
+        "selectminds",
         "recruitee",
         "teamtailor",
         "paycom",
@@ -433,10 +560,13 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "sitecore_search",
         "radancy",
+        "paradox",
         "talentlyft",
         "join",
         "curately",
+        "coveo",
     }
     assert {name for name, board_format in by_name.items() if board_format.authoritative} == {
         "adp",
@@ -447,23 +577,30 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "avature",
         "brassring",
         "bytedance",
+        "csod",
         "eightfold",
         "gem",
         "goldman",
         "google",
+        "cognizant",
+        "shopify",
+        "eog",
         "greenhouse",
         "ibm",
         "icims",
         "jibe",
         "lever",
+        "oleeo",
         "oracle",
         "paylocity",
+        "acquiretm",
         "phenom",
         "rippling",
         "smartrecruiters",
         "successfactors",
         "successfactors_portal",
         "taleo",
+        "taleo_business",
         "ukg",
         "workable",
         "workday",
@@ -473,6 +610,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "jobvite",
         "pageup",
         "pinpoint",
+        "selectminds",
         "recruitee",
         "teamtailor",
         "paycom",
@@ -491,10 +629,13 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "sitecore_search",
         "radancy",
+        "paradox",
         "talentlyft",
         "join",
         "curately",
+        "coveo",
         "ycombinator",
     }
     assert all(board_format.reader is not None for board_format in by_name.values())
