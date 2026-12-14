@@ -127,6 +127,12 @@ from core.fetching.boards.hirebridge import (
     hirebridge_board_of,
     read_hirebridge,
 )
+from core.fetching.boards.homerun import (
+    HOMERUN_FEED,
+    HOMERUN_FEED_HOST,
+    homerun_board_of,
+    read_homerun,
+)
 from core.fetching.boards.ibm import read_ibm
 from core.fetching.boards.icims import ICIMS_DOMAIN, ICIMS_SEARCH, icims_board_of, read_icims
 from core.fetching.boards.jazzhr import JAZZHR_FEED, JAZZHR_HOST, jazzhr_board_of, read_jazzhr
@@ -693,6 +699,14 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=personio_board_of,
+    ),
+    BoardFormat(
+        "homerun",
+        lambda a: a.host == HOMERUN_FEED_HOST and bool(HOMERUN_FEED.fullmatch(a.path)),
+        read_homerun,
+        needs_company=True,
+        authoritative=True,
+        board_of=homerun_board_of,
     ),
     BoardFormat(
         "paycom",

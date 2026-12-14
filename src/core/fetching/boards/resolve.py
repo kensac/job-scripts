@@ -136,7 +136,6 @@ _UNSUPPORTED_ATS = {
     "jobdiva.com": "JobDiva",
     "manatal.com": "Manatal",
     "paycor.com": "Paycor",
-    "homerun.co": "Homerun",
     "factorialhr.com": "Factorial",
     # A Teamtailor career site on the employer's own domain loads its assets
     # from here; one whose head links no feed names no board the format
@@ -172,6 +171,7 @@ _PLATFORM_DOMAINS = (
     "recruitee.com",
     "personio.com",
     "personio.de",
+    "homerun.co",
     "icims.com",
     "successfactors.com",
     "eightfold.ai",
