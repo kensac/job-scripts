@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "2633b1a733c89b7fdb447fe48d1931f8798ed139",
-      "branch": "merge-queue/batch-406",
-      "commits": {
-        "2491": "46828050fd7ec077cbcb6e3558ee8be7054a30b1"
-      },
-      "created_at": "2026-12-14T01:26:17+00:00",
-      "head": "46828050fd7ec077cbcb6e3558ee8be7054a30b1",
-      "id": 406,
-      "prs": [
-        2491
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "8d2869bf8734b091",
-  "dashboard_times_digest": "e580d92af25cd1d3",
-  "dashboard_written_at": "2026-12-14T01:26:17+00:00",
-  "entries": {
-    "2491": {
-      "batch_limit": null,
-      "comment_id": 7684547793,
-      "enqueued_at": "2026-12-14T01:26:17+00:00",
-      "head": "a2cacbda378641b1ed748385e16d40fded467213",
-      "own_checks_superseded": true,
-      "pr": 2491,
-      "priority": 0,
-      "status_digest": "71f092502a9bf9c2"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "f0233d15399395b6",
+  "dashboard_times_digest": "10389723eaa303a4",
+  "dashboard_written_at": "2026-12-14T01:29:28+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1748,13 +1722,20 @@
       "queued_at": "2026-12-14T01:12:04+00:00",
       "tested_since": "2026-12-14T01:12:04+00:00",
       "title": "Change many existing sources at once through the single edit"
+    },
+    {
+      "at": "2026-12-14T01:29:28+00:00",
+      "author": "kensac",
+      "batch": 406,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2491,
+      "queued_at": "2026-12-14T01:26:17+00:00",
+      "tested_since": "2026-12-14T01:26:17+00:00",
+      "title": "Read Avature tenants on their own domain and UKG boards on rec.pro.ukg.net"
     }
   ],
   "landed": [
-    {
-      "head": "5c30afad379ea21efd64c5027aefd6b516bcce66",
-      "pr": 2293
-    },
     {
       "head": "b1f022a8c008b82aa630891c8edfa6ae6a0f8a95",
       "pr": 2298
@@ -2150,6 +2131,10 @@
     {
       "head": "ff415610812f427481e1927d95f16be342bd9f88",
       "pr": 2489
+    },
+    {
+      "head": "a2cacbda378641b1ed748385e16d40fded467213",
+      "pr": 2491
     }
   ],
   "next_batch": 407,
