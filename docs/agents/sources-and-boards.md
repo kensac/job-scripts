@@ -222,6 +222,7 @@ feed, never the careers page, except for Jobvite:
 | `pageup` | `https://careers.pageuppeople.com/<instance>/cw/<language>/rss` | listing | Mutual of Omaha (68) |
 | `recruitee` | `https://<tenant>.recruitee.com/api/offers/` | listing | Hard Rock Digital (62) |
 | `personio` | `https://<tenant>.jobs.personio.com/xml` (or `.de`) | listing, or static page | Personio (63), LiveEO (20), planqc (18), Ohpen (15) |
+| `homerun` | `https://feed.homerun.co/<slug>` | listing | Homerun (5), Gradium (7), Bitonic (2) |
 
 Jobvite's XML feed (`app.jobvite.com/CompanyJobs/Xml.aspx?c=<company id>`) is
 keyed by a company id that only the careers page names, and its rows link
@@ -258,6 +259,17 @@ LiveEO, Personio itself, 2026-12-14); such a posting is stored with no text,
 not its title and place, so the static tier reads its page, which is server
 rendered with JSON-LD (7,779 characters for a planqc posting). A position's
 `subcompany` is a legal entity, so the source names the company.
+A Homerun careers site, on `<slug>.homerun.co` or the employer's own
+domain (careers.ghost.org), links its Atom feed at `feed.homerun.co/<slug>`;
+the feed also links a copy of itself at `/<slug>_atom_<hash>.xml`, which is
+not the board's address. An entry's `summary` and `content` are one sentence
+Homerun writes for every vacancy ("We're looking for a ... at ..."), so the
+text is its `description`, and an entry without one is stored with no text.
+Its `updated`, written without a zone, is UTC (the feed's own `updated`
+writes the newest entry's time with +00:00) and is the day the posting
+page's JobPosting data gives as `datePosted`. A slug Homerun does not have
+redirects to `404.homerun.co`, which answers 404, as Quaderno's and
+Friendly Captcha's did on 2026-12-14.
 
 **A small-company system with a careers page of its own is read through the
 call that page makes.** Every one of these needs its company (no row names

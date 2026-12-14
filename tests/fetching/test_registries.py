@@ -56,6 +56,7 @@ FORMATS = (
     ("pageup", "read_pageup", {"needs_company", "authoritative"}),
     ("recruitee", "read_recruitee", {"needs_company", "authoritative"}),
     ("personio", "read_personio", {"needs_company", "authoritative"}),
+    ("homerun", "read_homerun", {"needs_company", "authoritative"}),
     ("paycom", "read_paycom", {"needs_company", "authoritative", "text_needs_browser"}),
     ("applicantpro", "read_applicantpro", {"needs_company", "authoritative", "text_needs_browser"}),
     ("dayforce", "read_dayforce", {"needs_company", "authoritative"}),
