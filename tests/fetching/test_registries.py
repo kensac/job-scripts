@@ -67,6 +67,7 @@ FORMATS = (
     ("curately", "read_curately", {"needs_company", "authoritative"}),
     ("ycombinator", "read_ycombinator", {"authoritative"}),
     ("radancy", "read_radancy", {"needs_company", "authoritative"}),
+    ("paradox", "read_paradox", {"needs_company", "authoritative"}),
     ("phenom", "read_phenom", {"needs_company", "authoritative"}),
     ("markdown", "read_markdown", set()),
 )

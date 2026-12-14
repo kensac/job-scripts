@@ -14,7 +14,7 @@ not yet a listings URL into one a reader here accepts.
 Order matters only where matchers overlap. Most formats are recognised by a
 platform host they own; a few run on employers' own domains and are
 recognised by a path alone on any host (Avature, Jibe, SuccessFactors,
-Eightfold, BrassRing, Teamtailor, Radancy, Phenom, Markdown), so a
+Eightfold, BrassRing, Teamtailor, Radancy, Paradox, Phenom, Markdown), so a
 host-specific format that could share such a path must stay ahead of it.
 """
 
@@ -130,6 +130,7 @@ from core.fetching.boards.lever import LEVER_API, lever_board_of, read_lever
 from core.fetching.boards.markdown import read_markdown
 from core.fetching.boards.oracle import read_oracle
 from core.fetching.boards.pageup import PAGEUP_FEED, PAGEUP_HOST, pageup_board_of, read_pageup
+from core.fetching.boards.paradox import PARADOX_FIRST_PAGE, read_paradox
 from core.fetching.boards.paycom import PAYCOM_BOARD, PAYCOM_HOST, paycom_board_of, read_paycom
 from core.fetching.boards.paycor import PAYCOR_FEED, PAYCOR_HOST, paycor_board_of, read_paycor
 from core.fetching.boards.paylocity import (
@@ -761,6 +762,15 @@ FORMATS = (
         "radancy",
         lambda a: bool(RADANCY_SEARCH.fullmatch(a.path)),
         read_radancy,
+        needs_company=True,
+        authoritative=True,
+    ),
+    # Paradox career sites run on employer domains. The list's first page,
+    # /jobs/page/1, is the marker: /jobs alone is every careers site's.
+    BoardFormat(
+        "paradox",
+        lambda a: a.path == PARADOX_FIRST_PAGE,
+        read_paradox,
         needs_company=True,
         authoritative=True,
     ),

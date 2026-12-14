@@ -124,6 +124,11 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         # A Radancy site's search call, on the employer's host and language.
         ("https://jobs.intuit.com/search-jobs/results", "radancy"),
         ("https://www.ccep.jobs/en/search-jobs/results", "radancy"),
+        ("https://careers.fedex.com/jobs/page/1", "paradox"),
+        ("https://dardenrscjobs.recruiting.com/jobs/page/1", "paradox"),
+        # A careers site's /jobs, or a later page of a list, is not the mark.
+        ("https://careers.fedex.com/jobs", "sheet_era"),
+        ("https://careers.fedex.com/jobs/page/2", "sheet_era"),
         # Its search page and its postings are not the call.
         ("https://jobs.intuit.com/search-jobs", "sheet_era"),
         (
@@ -312,6 +317,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "freshteam",
         "paycor",
         "radancy",
+        "paradox",
         "talentlyft",
         "join",
         "curately",
@@ -378,6 +384,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "freshteam",
         "paycor",
         "radancy",
+        "paradox",
         "talentlyft",
         "join",
         "curately",
@@ -434,6 +441,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "freshteam",
         "paycor",
         "radancy",
+        "paradox",
         "talentlyft",
         "join",
         "curately",
@@ -492,6 +500,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "freshteam",
         "paycor",
         "radancy",
+        "paradox",
         "talentlyft",
         "join",
         "curately",
