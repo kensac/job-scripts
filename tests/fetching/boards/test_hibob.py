@@ -113,6 +113,7 @@ def test_hibob_reads_every_ad_naming_its_tenant_as_the_page_does(monkeypatch):
         "Active membership in good standing with a US state bar.\n\n"
         "Comprehensive health cover plan."
     )
+    assert p.raw is not None
     for text in ("description", "requirements", "responsibilities", "benefits", "sectionLabels"):
         assert text not in p.raw
     assert p.raw["payTransparencyMinSalary"] == 250000
