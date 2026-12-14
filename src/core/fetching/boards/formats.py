@@ -27,6 +27,12 @@ from urllib.parse import urlparse
 
 from core.fetching.ats.adp import ADP_HOSTS, ADP_REQUISITIONS
 from core.fetching.ats.adp_myjobs import MYJOBS_HOST, MYJOBS_PAGE, MYJOBS_SITE
+from core.fetching.boards.acquiretm import (
+    ACQUIRETM_HOME,
+    acquiretm_board_of,
+    acquiretm_tenant,
+    read_acquiretm,
+)
 from core.fetching.boards.adp import adp_board_of, read_adp
 from core.fetching.boards.adp_myjobs import adp_myjobs_board_of, read_adp_myjobs
 from core.fetching.boards.amazon import read_amazon
@@ -498,6 +504,16 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=paylocity_board_of,
+    ),
+    # AcquireTM: a tenant's career center home page, whose grid pages by
+    # posting its own form back.
+    BoardFormat(
+        "acquiretm",
+        lambda a: acquiretm_tenant(a.host) is not None and a.path.lower() == ACQUIRETM_HOME,
+        read_acquiretm,
+        needs_company=True,
+        authoritative=True,
+        board_of=acquiretm_board_of,
     ),
     BoardFormat(
         "jazzhr",
