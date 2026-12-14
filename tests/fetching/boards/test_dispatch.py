@@ -337,6 +337,10 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         ("https://recruit.hirebridge.com/v3/CareerCenter/v2?cid=8099", "sheet_era"),
         # A Teamtailor feed on the employer's own domain; its careers page is not.
         ("https://careers.wearegap.com/jobs.rss", "teamtailor"),
+        # A Personio careers site's feed, on either of its domains; the site is not.
+        ("https://ailylabs.jobs.personio.com/xml", "personio"),
+        ("https://planqc-gmbh.jobs.personio.de/xml", "personio"),
+        ("https://ailylabs.jobs.personio.com/", "sheet_era"),
         ("https://careers.wearegap.com/jobs", "sheet_era"),
         # Workday's shared host is reduced to the tenant's host, never read.
         ("https://wd1.myworkdaysite.com/en-US/recruiting/clorox/Clorox", "sheet_era"),
@@ -399,6 +403,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "pinpoint",
         "selectminds",
         "recruitee",
+        "personio",
         "teamtailor",
         "paycom",
         "applicantpro",
@@ -476,6 +481,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "pinpoint",
         "selectminds",
         "recruitee",
+        "personio",
         "teamtailor",
         "paycom",
         "applicantpro",
@@ -543,6 +549,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "pinpoint",
         "selectminds",
         "recruitee",
+        "personio",
         "teamtailor",
         "paycom",
         "applicantpro",
@@ -612,6 +619,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "pinpoint",
         "selectminds",
         "recruitee",
+        "personio",
         "teamtailor",
         "paycom",
         "applicantpro",

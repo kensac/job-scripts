@@ -319,6 +319,18 @@ CASES = [
         "soundboks",
     ),
     (
+        "https://ailylabs.jobs.personio.com/",
+        "personio",
+        "https://ailylabs.jobs.personio.com/xml",
+        "ailylabs",
+    ),
+    (
+        "https://planqc-gmbh.jobs.personio.de/job/1327268?language=en",
+        "personio",
+        "https://planqc-gmbh.jobs.personio.de/xml",
+        "planqc-gmbh",
+    ),
+    (
         "https://careers-entarian.icims.com/jobs/intro?hashed=-625979001",
         "icims",
         "https://careers-entarian.icims.com/jobs/search",
@@ -384,6 +396,8 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://app.teamtailor.com/companies/CoiP51vV6JY@na/dashboard",
         "https://www.teamtailor.com/?utm_campaign=poweredby",
         "https://recruitee.com",
+        "https://www.personio.com/careers/",
+        "https://jobs.personio.com/",
         "https://app.jazz.co",
         "https://info.jazzhr.com/job-seekers.html",
         "https://workforcenow.adp.com/mascsr/default/mdf/recwebcomponents/recruitment/main-config/recruitment.js",

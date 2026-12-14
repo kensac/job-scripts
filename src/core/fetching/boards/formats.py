@@ -153,6 +153,12 @@ from core.fetching.boards.paylocity import (
     paylocity_board_of,
     read_paylocity,
 )
+from core.fetching.boards.personio import (
+    PERSONIO_FEED,
+    PERSONIO_HOST,
+    personio_board_of,
+    read_personio,
+)
 from core.fetching.boards.phenom import read_phenom
 from core.fetching.boards.pinpoint import (
     PINPOINT_DOMAIN,
@@ -679,6 +685,14 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=recruitee_board_of,
+    ),
+    BoardFormat(
+        "personio",
+        lambda a: bool(PERSONIO_HOST.fullmatch(a.host)) and a.path == PERSONIO_FEED,
+        read_personio,
+        needs_company=True,
+        authoritative=True,
+        board_of=personio_board_of,
     ),
     BoardFormat(
         "paycom",
