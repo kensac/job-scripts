@@ -1,8 +1,8 @@
 {
   "batches": [],
-  "dashboard_digest": "d693b844008d6f5c",
-  "dashboard_times_digest": "4907c14c3311dada",
-  "dashboard_written_at": "2026-12-14T05:42:29+00:00",
+  "dashboard_digest": "e0d0b9d0932f4f1c",
+  "dashboard_times_digest": "df193d00eedfd04b",
+  "dashboard_written_at": "2026-12-14T05:50:09+00:00",
   "entries": {},
   "history": [
     {
@@ -1988,6 +1988,15 @@
       "queued_at": "2026-12-14T05:40:23+00:00",
       "tested_since": "2026-12-14T05:40:23+00:00",
       "title": "Read Homerun careers sites from their Atom feed"
+    },
+    {
+      "at": "2026-12-14T05:50:09+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2526,
+      "queued_at": "2026-12-14T05:50:09+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Resolve careers pages on Oracle, Avature, Taleo, Teamtailor and Paradox to their boards"
     }
   ],
   "landed": [
@@ -2392,6 +2401,6 @@
       "pr": 2523
     }
   ],
-  "next_batch": 428,
+  "next_batch": 429,
   "version": 1
 }
