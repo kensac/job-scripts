@@ -13,6 +13,8 @@ and tasks call it.
 - `selection`: who reads which source. A person's picks and followed bundles,
   the bundles themselves, and the sources a managed board reads.
 - `requests`: boards people ask the catalog to add, and the answers.
+- `bulk_import` and `bulk_update`: many sources added or changed in one
+  transaction, each row through catalog's single add or edit.
 
 It sits with the platform services, because the queue, the scheduler and
 host pacing read a source's cadence and estimate.
