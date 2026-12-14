@@ -1,33 +1,33 @@
 {
   "batches": [
     {
-      "base": "23d8c25a1b568adb0a21201acfd775814b7100c1",
-      "branch": "merge-queue/batch-416",
+      "base": "9d93aaf75e96050507f777bfe466f7c72cbbc9d4",
+      "branch": "merge-queue/batch-417",
       "commits": {
-        "2507": "9d93aaf75e96050507f777bfe466f7c72cbbc9d4"
+        "2510": "66430cb855e15d7a744c782f8be1c7552050f2c5"
       },
-      "created_at": "2026-12-14T03:02:38+00:00",
-      "head": "9d93aaf75e96050507f777bfe466f7c72cbbc9d4",
-      "id": 416,
+      "created_at": "2026-12-14T03:05:04+00:00",
+      "head": "66430cb855e15d7a744c782f8be1c7552050f2c5",
+      "id": 417,
       "prs": [
-        2507
+        2510
       ],
-      "why": "the only ready entry"
+      "why": "both ready entries"
     }
   ],
-  "dashboard_digest": "5912472104a233ee",
-  "dashboard_times_digest": "8725e4c3bbb4dee5",
-  "dashboard_written_at": "2026-12-14T03:02:38+00:00",
+  "dashboard_digest": "5d9a2153dca4c6d2",
+  "dashboard_times_digest": "42e97f2964d30c74",
+  "dashboard_written_at": "2026-12-14T03:05:04+00:00",
   "entries": {
-    "2507": {
+    "2510": {
       "batch_limit": null,
-      "comment_id": 7686109868,
-      "enqueued_at": "2026-12-14T03:02:38+00:00",
-      "head": "5eb3d83645a454df4d6446dca0e04fadc31872fb",
+      "comment_id": 7686185595,
+      "enqueued_at": "2026-12-14T03:05:04+00:00",
+      "head": "f0315fe299339de1d0e1ef9d687f55dfc762690e",
       "own_checks_superseded": true,
-      "pr": 2507,
+      "pr": 2510,
       "priority": 0,
-      "status_digest": "65f6f5adb633a5e8"
+      "status_digest": "80a1fdecae764eff"
     }
   },
   "history": [
@@ -1863,13 +1863,29 @@
       "queued_at": "2026-12-14T03:00:37+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
+    },
+    {
+      "at": "2026-12-14T03:05:04+00:00",
+      "author": "kensac",
+      "batch": 416,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2507,
+      "queued_at": "2026-12-14T03:02:38+00:00",
+      "tested_since": "2026-12-14T03:02:38+00:00",
+      "title": "Read Taleo Business Edition career sites from their RSS feed"
+    },
+    {
+      "at": "2026-12-14T03:05:04+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2509,
+      "queued_at": "2026-12-14T03:05:04+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
     }
   ],
   "landed": [
-    {
-      "head": "a7939a5b65b5ce15af9a52c54e64d27fadc9d146",
-      "pr": 2309
-    },
     {
       "head": "3becc86bf7aa7303abce4c7137e6dd559cb61762",
       "pr": 2311
@@ -2265,8 +2281,12 @@
     {
       "head": "0663282cfc3e0582caade74eb18b61d6aa53e9d5",
       "pr": 2506
+    },
+    {
+      "head": "5eb3d83645a454df4d6446dca0e04fadc31872fb",
+      "pr": 2507
     }
   ],
-  "next_batch": 417,
+  "next_batch": 418,
   "version": 1
 }
