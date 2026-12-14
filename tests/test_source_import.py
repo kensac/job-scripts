@@ -294,3 +294,89 @@ def test_the_route_is_for_administrators(client, user_headers):
 
     assert refused.status_code == 403
     assert _sources() == {}
+
+
+ICIMS = "https://careers-{}.icims.com/jobs/search"
+
+
+def _resolved(name: str, new_url: str, slug: str | None = None) -> bulk_import.ResolvedBoard:
+    return bulk_import.ResolvedBoard(name=name, status="resolved", new_url=new_url, slug=slug)
+
+
+def _import_report(boards: list[bulk_import.ResolvedBoard], *, apply: bool):
+    return bulk_import.import_sources(
+        [bulk_import.from_report(board) for board in boards],
+        bundle=None,
+        title_pattern=None,
+        apply=apply,
+    )
+
+
+def test_a_name_another_board_holds_takes_the_board_after_it():
+    """A second iCIMS tenant of a company a source already reads is a new
+    board: it is named after its tenant, not refused."""
+    db.execute(
+        "INSERT INTO sources (name, listings_url, active, company) VALUES "
+        "('icims_daifuku', %s, true, 'Daifuku')",
+        (ICIMS.format("wyn"),),
+    )
+    before = _sources()
+    boards = [_resolved("Daifuku", ICIMS.format("jbw"))]
+
+    preview = _import_report(boards, apply=False)
+
+    assert _outcomes(preview) == [("would_create", "icims_daifuku_careers_jbw", None)]
+    assert preview.rows[0].name == "icims_daifuku_careers_jbw"
+    assert _sources() == before
+
+    applied = _import_report(boards, apply=True)
+
+    assert _outcomes(applied) == [("created", "icims_daifuku_careers_jbw", None)]
+    stored = _sources()
+    assert stored["icims_daifuku_careers_jbw"]["listings_url"] == ICIMS.format("jbw")
+    assert stored["icims_daifuku"]["listings_url"] == ICIMS.format("wyn")
+
+
+def test_a_name_an_earlier_row_took_takes_the_board_after_it():
+    """Two boards of one company in one import: the second is named after
+    its board, the resolver's slug first; when that name is taken too, the
+    row is refused."""
+    db.execute(
+        "INSERT INTO sources (name, listings_url, active) VALUES "
+        "('greenhouse_beta', %s, true), ('greenhouse_beta_betaeu', %s, true)",
+        (GH.format("beta"), GH.format("elsewhere")),
+    )
+    boards = [
+        _resolved("Acme", GH.format("acme"), "acme"),
+        _resolved("Acme", GH.format("acmeeu"), "acmeeu"),
+        _resolved("Beta", GH.format("betaeu"), "betaeu"),
+    ]
+    expected = [
+        ("greenhouse_acme", "greenhouse_acme", None),
+        ("greenhouse_acme_acmeeu", "greenhouse_acme_acmeeu", None),
+        ("greenhouse_beta_betaeu", None, "DUPLICATE_NAME"),
+    ]
+
+    preview = _import_report(boards, apply=False)
+    applied = _import_report(boards, apply=True)
+
+    assert [(r.name, r.source, r.code) for r in preview.rows] == expected
+    assert [(r.name, r.source, r.code) for r in applied.rows] == expected
+    assert applied.counts == preview.counts
+    stored = _sources()
+    assert stored["greenhouse_acme_acmeeu"]["listings_url"] == GH.format("acmeeu")
+    assert stored["greenhouse_beta_betaeu"]["listings_url"] == GH.format("elsewhere")
+
+
+def test_the_same_board_under_a_name_it_holds_is_still_a_duplicate():
+    db.execute(
+        "INSERT INTO sources (name, listings_url, active, company) VALUES "
+        "('icims_daifuku', %s, true, 'Daifuku')",
+        (ICIMS.format("wyn"),),
+    )
+    before = _sources()
+
+    applied = _import_report([_resolved("Daifuku", ICIMS.format("WYN"))], apply=True)
+
+    assert _outcomes(applied) == [("duplicate", "icims_daifuku", None)]
+    assert _sources() == before
