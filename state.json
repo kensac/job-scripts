@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "9d93aaf75e96050507f777bfe466f7c72cbbc9d4",
-      "branch": "merge-queue/batch-417",
-      "commits": {
-        "2510": "66430cb855e15d7a744c782f8be1c7552050f2c5"
-      },
-      "created_at": "2026-12-14T03:05:04+00:00",
-      "head": "66430cb855e15d7a744c782f8be1c7552050f2c5",
-      "id": 417,
-      "prs": [
-        2510
-      ],
-      "why": "both ready entries"
-    }
-  ],
-  "dashboard_digest": "5d9a2153dca4c6d2",
-  "dashboard_times_digest": "42e97f2964d30c74",
-  "dashboard_written_at": "2026-12-14T03:05:04+00:00",
-  "entries": {
-    "2510": {
-      "batch_limit": null,
-      "comment_id": 7686185595,
-      "enqueued_at": "2026-12-14T03:05:04+00:00",
-      "head": "f0315fe299339de1d0e1ef9d687f55dfc762690e",
-      "own_checks_superseded": true,
-      "pr": 2510,
-      "priority": 0,
-      "status_digest": "80a1fdecae764eff"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "8ff9f16c150fbbf7",
+  "dashboard_times_digest": "da71d2f4b13e73f2",
+  "dashboard_written_at": "2026-12-14T03:07:23+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1883,13 +1857,38 @@
       "queued_at": "2026-12-14T03:05:04+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
+    },
+    {
+      "at": "2026-12-14T03:07:23+00:00",
+      "author": "kensac",
+      "batch": 417,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2510,
+      "queued_at": "2026-12-14T03:05:04+00:00",
+      "tested_since": "2026-12-14T03:05:04+00:00",
+      "title": "Read Cognizant's, Shopify's and EOG Resources' careers sites"
+    },
+    {
+      "at": "2026-12-14T03:07:23+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2509,
+      "queued_at": "2026-12-14T03:07:23+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
+    },
+    {
+      "at": "2026-12-14T03:07:23+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2513,
+      "queued_at": "2026-12-14T03:07:23+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Read Coveo careers pages through the search they configure"
     }
   ],
   "landed": [
-    {
-      "head": "3becc86bf7aa7303abce4c7137e6dd559cb61762",
-      "pr": 2311
-    },
     {
       "head": "67c1625e5cd33c5ecb686370e963bc189d218022",
       "pr": 2314
@@ -2285,8 +2284,12 @@
     {
       "head": "5eb3d83645a454df4d6446dca0e04fadc31872fb",
       "pr": 2507
+    },
+    {
+      "head": "f0315fe299339de1d0e1ef9d687f55dfc762690e",
+      "pr": 2510
     }
   ],
-  "next_batch": 418,
+  "next_batch": 419,
   "version": 1
 }
