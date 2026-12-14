@@ -185,6 +185,11 @@ from core.fetching.boards.selectminds import (
     selectminds_board_of,
 )
 from core.fetching.boards.shopify import SHOPIFY_HOST, SHOPIFY_JOBS, read_shopify
+from core.fetching.boards.sitecore_search import (
+    SITECORE_HOST,
+    SITECORE_SEARCH,
+    read_sitecore_search,
+)
 from core.fetching.boards.smartrecruiters import (
     SMARTRECRUITERS_API,
     read_smartrecruiters,
@@ -536,6 +541,15 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=adp_myjobs_board_of,
+    ),
+    # Sitecore Search's Discover API, on Sitecore's regional hosts; the
+    # listings URL's query names the widget, token endpoint and locale.
+    BoardFormat(
+        "sitecore_search",
+        lambda a: bool(SITECORE_HOST.fullmatch(a.host) and SITECORE_SEARCH.fullmatch(a.path)),
+        read_sitecore_search,
+        needs_company=True,
+        authoritative=True,
     ),
     # BrassRing runs on sjobs.brassring.com and employer hosts (jobs.ubs.com).
     BoardFormat(

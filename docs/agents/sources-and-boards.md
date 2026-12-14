@@ -1676,6 +1676,42 @@ and requisition number), and the static tier reads it whole: 6,042
 characters for a Targa posting, its description to the last qualification.
 So the format has no resolver. A made-up id answers 404.
 
+**A Sitecore Search board is its Discover call, and the listings URL names
+the widget, the token and the locale.** Sitecore Search (Discover) is a
+hosted index a careers site asks from the browser, on Sitecore's regional
+hosts (`discover-euc1.sitecorecloud.io` is eu-central-1). The listings URL is
+the search call, `https://<discover host>/discover/v2/<domain id>` (kind
+`sitecore_search`; the host and path are the mark), and its query names what
+the call cannot: `widget`, the widget id (`rfk_id`) the site's search page
+asks; `token`, the site's own endpoint that hands out the bearer token; and
+`language` and `country`, the locale the domain is configured for, which
+Discover checks (ASML's domain answers 400 to `nl`). ASML's board is
+`https://discover-euc1.sitecorecloud.io/discover/v2/126200477?widget=asml_job_search&token=https://www.asml.com/api/search-token&language=en&country=us`.
+A pull first POSTs `{"force": false}` to the token endpoint, as the page
+does, and gets `{"accessToken": <JWT>}`, a day's token scoped to the domain;
+without it Discover answers 401. The search asks the widget's `content`
+entity by `offset`, at most 100 a request (1,000 is a 400), and the first
+reply states `total_item`; pages advance by the items returned, and a pull
+holding fewer distinct postings than the count is `PartialPull`. Discover
+reports a widget's problem inside a 200 (`errors`, such as `uri_not_found`
+for a page context it does not know, which is why no page context is sent),
+and that fails the pull, as does a reply without the widget. Measured
+2026-12-13: ASML stated 877 and two walks read 877 distinct postings, 734 of
+`job_type` Fix (the careers page lists these) and 143 internships; the
+site's `job_posting-sitemap.xml` named 880, 875 of them the same. An item's
+`name`, `url` and `description` are Discover's content attributes; its place
+(`job_location`) and day (`job_date_posted`, written without a zone and read
+in UTC) are attributes ASML's domain names, and another domain may name them
+otherwise. ASML's posting pages
+(`/en/careers/find-your-job/<slug>-j<8 digits>`) answer 404 with an empty
+script shell, in Chrome too, so the item's description, the posting's whole
+body as HTML from its introduction to the closing "Inclusion and diversity"
+section, is the only text there is: it is stored with the title and place,
+and ingest never fetches the page. A re-check's fetch of that page reads no
+text (the static tier refuses the 404, and the browser renders nothing), so
+it records a failed fetch, not a verdict; closures come from the complete
+pull. No resolver reads a single posting back.
+
 **A board whose sort ties is read in the order of its key.** A BrassRing site
 (IBM Kenexa, on `sjobs.brassring.com` or an employer host such as
 `jobs.ubs.com`) is listed by its own search page,
