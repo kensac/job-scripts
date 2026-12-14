@@ -263,7 +263,7 @@ def test_a_powered_by_link_is_read_as_the_career_site_it_names(web):
         ("https://www.linkedin.com/company/shipcoldtrack/jobs/", Reason.SOCIAL),
         ("https://www.ycombinator.com/jobs", Reason.AGGREGATOR),
         ("https://docs.google.com/document/d/17upw/", Reason.DOCUMENT),
-        ("https://acme.manatal.com/jobs/1234", Reason.UNSUPPORTED),
+        ("https://acme.factorialhr.com/job_posting/engineer-1234", Reason.UNSUPPORTED),
         ("https://app.teamtailor.com/companies/CoiP51vV6JY@na/dashboard", Reason.LOGIN),
         ("https://www.jazzhr.com/", Reason.PLATFORM_NO_TENANT),
         # Paradox serves career sites only on employers' own domains: its
@@ -286,10 +286,10 @@ def test_a_url_that_cannot_name_a_board_is_classified_without_a_request(web, url
 def test_a_page_that_links_an_ats_with_no_reader_says_which(web):
     pages, _ = web
     pages["https://acme.com/careers"] = Page(
-        '<a href="https://acme.manatal.com/jobs/1234">Apply</a>'
+        '<a href="https://acme.factorialhr.com/job_posting/engineer-1234">Apply</a>'
     )
     found = resolve_board("https://acme.com/careers")
-    assert (found.reason, found.detail) == (Reason.UNSUPPORTED, "Manatal")
+    assert (found.reason, found.detail) == (Reason.UNSUPPORTED, "Factorial")
 
 
 def test_a_page_with_no_board_says_so(web):

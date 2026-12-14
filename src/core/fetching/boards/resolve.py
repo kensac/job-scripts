@@ -140,7 +140,6 @@ _UNSUPPORTED_ATS = {
     # JobDiva's portal API asks a Cloudflare Turnstile token of every call
     # and answered 403 "Captcha verification failed" without one (2026-11-28).
     "jobdiva.com": "JobDiva",
-    "manatal.com": "Manatal",
     "paycor.com": "Paycor",
     "factorialhr.com": "Factorial",
     # A Teamtailor career site on the employer's own domain loads its assets
@@ -176,6 +175,8 @@ _PLATFORM_DOMAINS = (
     "teamtailor.com",
     "careers.hibob.com",
     "keka.com",
+    "careers-page.com",
+    "manatal.com",
     "recruitee.com",
     "personio.com",
     "personio.de",
