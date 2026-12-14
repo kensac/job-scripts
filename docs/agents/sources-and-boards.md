@@ -221,6 +221,7 @@ feed, never the careers page, except for Jobvite:
 | `teamtailor` | `https://<tenant>.teamtailor.com/jobs.rss` | listing | Oatly (20), Polestar (13) |
 | `pageup` | `https://careers.pageuppeople.com/<instance>/cw/<language>/rss` | listing | Mutual of Omaha (68) |
 | `recruitee` | `https://<tenant>.recruitee.com/api/offers/` | listing | Hard Rock Digital (62) |
+| `personio` | `https://<tenant>.jobs.personio.com/xml` (or `.de`) | listing, or static page | Personio (63), LiveEO (20), planqc (18), Ohpen (15) |
 
 Jobvite's XML feed (`app.jobvite.com/CompanyJobs/Xml.aspx?c=<company id>`) is
 keyed by a company id that only the careers page names, and its rows link
@@ -245,6 +246,18 @@ employer's own domain serves the same feed at its own `/jobs.rss`, which its
 head links, so the format's marker is the path on any host; the reader
 refuses a feed whose root does not declare Teamtailor's locations namespace,
 as some other site's `/jobs.rss` would not.
+A Personio careers site is served on `jobs.personio.com` and on the older
+`jobs.personio.de` alike, and its feed spells each posting's link with the
+host it was asked on, so `personio_board_of` keeps the domain the tenant's
+page was written with rather than collapsing the two. The feed's root is
+`workzag-jobs`, and a board with no openings is that root empty; a tenant
+that left Personio answers 404 (six of the 28 boards the 2026-12-13 survey
+named). A position's text is its `jobDescriptions` sections, each read under
+its heading. Some tenants publish positions with no sections at all (planqc,
+LiveEO, Personio itself, 2026-12-14); such a posting is stored with no text,
+not its title and place, so the static tier reads its page, which is server
+rendered with JSON-LD (7,779 characters for a planqc posting). A position's
+`subcompany` is a legal entity, so the source names the company.
 
 **A small-company system with a careers page of its own is read through the
 call that page makes.** Every one of these needs its company (no row names
