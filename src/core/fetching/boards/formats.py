@@ -14,8 +14,8 @@ not yet a listings URL into one a reader here accepts.
 Order matters only where matchers overlap. Most formats are recognised by a
 platform host they own; a few run on employers' own domains and are
 recognised by a path alone on any host (Avature, Jibe, SuccessFactors,
-Eightfold, BrassRing, Teamtailor, Phenom, Markdown), so a host-specific format that
-could share such a path must stay ahead of it.
+Eightfold, BrassRing, Teamtailor, Radancy, Phenom, Markdown), so a
+host-specific format that could share such a path must stay ahead of it.
 """
 
 from __future__ import annotations
@@ -143,6 +143,7 @@ from core.fetching.boards.pinpoint import (
     pinpoint_board_of,
     read_pinpoint,
 )
+from core.fetching.boards.radancy import RADANCY_SEARCH, read_radancy
 from core.fetching.boards.recruitcrm import (
     RECRUITCRM_HOST,
     RECRUITCRM_SITE,
@@ -737,6 +738,14 @@ FORMATS = (
         authoritative=True,
         board_of=ycombinator_board_of,
         employer_site=ycombinator_employer_site,
+    ),
+    # Radancy runs on employer domains. Its search call's path is the marker.
+    BoardFormat(
+        "radancy",
+        lambda a: bool(RADANCY_SEARCH.fullmatch(a.path)),
+        read_radancy,
+        needs_company=True,
+        authoritative=True,
     ),
     # Phenom runs on employer domains. Its search page path is the marker.
     BoardFormat(

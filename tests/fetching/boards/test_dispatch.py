@@ -121,6 +121,15 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         # Avature page.
         ("https://fis.wd5.myworkdayjobs.com/wday/cxs/fis/SearchJobs/jobs", "workday"),
         ("https://magnifyyourtalent.com/searchjobs/", "sheet_era"),
+        # A Radancy site's search call, on the employer's host and language.
+        ("https://jobs.intuit.com/search-jobs/results", "radancy"),
+        ("https://www.ccep.jobs/en/search-jobs/results", "radancy"),
+        # Its search page and its postings are not the call.
+        ("https://jobs.intuit.com/search-jobs", "sheet_era"),
+        (
+            "https://jobs.intuit.com/job/san-diego/senior-staff-technical-program-manager/27595/104440833904",
+            "sheet_era",
+        ),
         # A UKG board page and its postings are not the listings.
         (
             "https://recruiting.ultipro.com/SEA1007SEACO/JobBoard/7851737e-66c7-908f-77e9-6d69f4eb0ead/",
@@ -294,6 +303,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "radancy",
         "talentlyft",
         "join",
         "curately",
@@ -358,6 +368,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "radancy",
         "talentlyft",
         "join",
         "curately",
@@ -412,6 +423,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "radancy",
         "talentlyft",
         "join",
         "curately",
@@ -468,6 +480,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "radancy",
         "talentlyft",
         "join",
         "curately",

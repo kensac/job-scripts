@@ -65,6 +65,7 @@ FORMATS = (
     ("join", "read_join", {"needs_company", "authoritative"}),
     ("curately", "read_curately", {"needs_company", "authoritative"}),
     ("ycombinator", "read_ycombinator", {"authoritative"}),
+    ("radancy", "read_radancy", {"needs_company", "authoritative"}),
     ("phenom", "read_phenom", {"needs_company", "authoritative"}),
     ("markdown", "read_markdown", set()),
 )
