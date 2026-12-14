@@ -147,6 +147,7 @@ from core.fetching.boards.jobscore import (
 from core.fetching.boards.jobvite import JOBVITE_BOARD, JOBVITE_HOST, jobvite_board_of, read_jobvite
 from core.fetching.boards.join import JOIN_COMPANIES, JOIN_HOST, join_board_of, read_join
 from core.fetching.boards.keka import KEKA_CAREERS, keka_board_of, read_keka
+from core.fetching.boards.kula import KULA_BOARD, KULA_HOST, kula_board_of, read_kula
 from core.fetching.boards.lever import LEVER_API, lever_board_of, read_lever
 from core.fetching.boards.manatal import (
     MANATAL_API_HOST,
@@ -746,6 +747,14 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=manatal_board_of,
+    ),
+    BoardFormat(
+        "kula",
+        lambda a: a.host == KULA_HOST and bool(KULA_BOARD.fullmatch(a.path)),
+        read_kula,
+        needs_company=True,
+        authoritative=True,
+        board_of=kula_board_of,
     ),
     BoardFormat(
         "recruitee",

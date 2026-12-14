@@ -58,6 +58,7 @@ FORMATS = (
     ("recruiterflow", "read_recruiterflow", {"needs_company", "authoritative"}),
     ("hibob", "read_hibob", {"needs_company", "authoritative"}),
     ("manatal", "read_manatal", {"needs_company", "authoritative"}),
+    ("kula", "read_kula", {"needs_company", "authoritative"}),
     ("recruitee", "read_recruitee", {"needs_company", "authoritative"}),
     ("personio", "read_personio", {"needs_company", "authoritative"}),
     ("homerun", "read_homerun", {"needs_company", "authoritative"}),

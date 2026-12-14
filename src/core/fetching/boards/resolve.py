@@ -174,6 +174,7 @@ _PLATFORM_DOMAINS = (
     "breezy.hr",
     "teamtailor.com",
     "recruiterflow.com",
+    "kula.ai",
     "careers.hibob.com",
     "keka.com",
     "careers-page.com",
