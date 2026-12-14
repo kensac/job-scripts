@@ -22,6 +22,7 @@ FORMATS = (
     ("rippling", "read_rippling", {"needs_company", "authoritative"}),
     ("avature", "read_avature", {"needs_company", "authoritative"}),
     ("taleo", "read_taleo", {"needs_company", "authoritative"}),
+    ("taleo_business", "read_taleo_business", {"needs_company", "authoritative"}),
     ("ukg", "read_ukg", {"needs_company", "authoritative"}),
     ("apple", "read_apple", {"needs_company", "authoritative"}),
     ("bytedance", "read_bytedance", {"needs_company", "authoritative"}),

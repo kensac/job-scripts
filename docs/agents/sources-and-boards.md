@@ -1243,6 +1243,39 @@ its leading number, title, number, title; the code is the one its "Job
 Number" cell names; and no place is read, because the location column cannot
 be told from the job type's.
 
+**A Taleo Business Edition career site is read from its RSS feed.** TBE is
+not a careersection: a tenant is an `org` and a career site number `cws` in
+the query, on an instance of a data center's host
+(`https://phe.tbe.taleo.net/phe03/...`). The listings URL is the site's feed,
+`https://<data center>.tbe.taleo.net/<instance>/ats/servlet/Rss?org=<org>&cws=<cws>`
+(kind `taleo_business`): one document of every posting the site lists, each
+with its whole text, its place and its requisition id, unpaged and with no
+count. The site's search (`/ats/careers/v2/searchResults`) is server rendered
+ten rows a page, states no count, and pages through a next link bound to the
+session cookie its first page sets. Walked to its end, it listed the feed's
+requisitions one for one on nine tenants on 2026-12-13: Tucson Medical
+Center 326, Recology 93, NVR 69, 1199SEIU Funds 54, Costco's internships 26,
+Seneca College 19, ALLETE 19, Alexandria Real Estate Equities 18 and
+Conservation International 12. So a
+pull is authoritative, and a row it cannot read (no title or link) makes it
+partial. The feed links the older `requisition.jsp?org=&cws=&rid=`, which
+redirects to the posting, `/ats/careers/v2/viewRequisition?org=&cws=&rid=`,
+the spelling the catalog and the aggregators hold; `read_taleo_business`
+builds that from the link, whose host and instance are the tenant's own even
+when the feed was asked on another instance and redirected. The posting page
+is server rendered with JobPosting JSON-LD, so no resolver is needed; a
+requisition the site no longer lists (Costco's 11001 and 11021) or never had
+answers 200 with "This job has moved or is no longer available." A feed item's `pubDate` is later than the page's
+`datePosted` (Alexandria's requisition 1394: 19 November against 5 October),
+so no date is read. The place is the item's city, state and country; its
+`location` is the tenant's own label ("Newnham Campus", "1148 - Recology Eel
+River - Fortuna") and is read only where no city is given. An org that left
+its instance, and a `cws` the org does not have, redirect to an HTML error
+page, which fails the pull. The feed's title is the tenant's legal name
+("ALEXANDRIA REAL ESTATE EQUITIES, INC. Job Feed"), so the source names its
+company. `board_of` reduces any page of a career site (search, posting,
+`jobSearch.jsp`) to its feed.
+
 **A paged pull is held to its distinct postings, not its rows.** A sort with
 ties lets each page request order the tied rows afresh, so a pass can return
 exactly the stated count while serving some rows twice and others never.
