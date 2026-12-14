@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "c293113363ad7be54ad18fef53562ec3e3883332",
-      "branch": "merge-queue/batch-414",
-      "commits": {
-        "2506": "23d8c25a1b568adb0a21201acfd775814b7100c1"
-      },
-      "created_at": "2026-12-14T02:57:07+00:00",
-      "head": "23d8c25a1b568adb0a21201acfd775814b7100c1",
-      "id": 414,
-      "prs": [
-        2506
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "64cbda24c4fb7e99",
-  "dashboard_times_digest": "f5b7d9158604c9aa",
-  "dashboard_written_at": "2026-12-14T02:57:07+00:00",
-  "entries": {
-    "2506": {
-      "batch_limit": null,
-      "comment_id": 7686052525,
-      "enqueued_at": "2026-12-14T02:57:07+00:00",
-      "head": "0663282cfc3e0582caade74eb18b61d6aa53e9d5",
-      "own_checks_superseded": true,
-      "pr": 2506,
-      "priority": 0,
-      "status_digest": "d527e961ac8a4561"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "17d1edb1a8215205",
+  "dashboard_times_digest": "5b66dd577350a864",
+  "dashboard_written_at": "2026-12-14T03:00:37+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1834,13 +1808,38 @@
       "queued_at": "2026-12-14T02:49:53+00:00",
       "tested_since": "2026-12-14T02:49:53+00:00",
       "title": "Read SelectMinds (Oracle Taleo Social Sourcing) boards through the search their page creates"
+    },
+    {
+      "at": "2026-12-14T03:00:37+00:00",
+      "author": "kensac",
+      "batch": 414,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2506,
+      "queued_at": "2026-12-14T02:57:07+00:00",
+      "tested_since": "2026-12-14T02:57:07+00:00",
+      "title": "Read AcquireTM career centers by posting their own form back unchanged"
+    },
+    {
+      "at": "2026-12-14T03:00:37+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2507,
+      "queued_at": "2026-12-14T03:00:37+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Read Taleo Business Edition career sites from their RSS feed"
+    },
+    {
+      "at": "2026-12-14T03:00:37+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2509,
+      "queued_at": "2026-12-14T03:00:37+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
     }
   ],
   "landed": [
-    {
-      "head": "3e9b1fbc21665d1447746a50e35f23611764ba7a",
-      "pr": 2290
-    },
     {
       "head": "a7939a5b65b5ce15af9a52c54e64d27fadc9d146",
       "pr": 2309
@@ -2236,8 +2235,12 @@
     {
       "head": "9642507970aea71cb02d4fdef977c4c5b24971e5",
       "pr": 2504
+    },
+    {
+      "head": "0663282cfc3e0582caade74eb18b61d6aa53e9d5",
+      "pr": 2506
     }
   ],
-  "next_batch": 415,
+  "next_batch": 416,
   "version": 1
 }
