@@ -172,6 +172,16 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
             "https://jobs.intuit.com/job/san-diego/senior-staff-technical-program-manager/27595/104440833904",
             "sheet_era",
         ),
+        # Sitecore Search's Discover call, on its regional host.
+        (
+            "https://discover-euc1.sitecorecloud.io/discover/v2/126200477?widget=asml_job_search"
+            "&token=https://www.asml.com/api/search-token&language=en&country=us",
+            "sitecore_search",
+        ),
+        ("https://discover.sitecorecloud.io/discover/v2/11000", "sitecore_search"),
+        # Its other calls, and the site's search page, are not the search.
+        ("https://discover-euc1.sitecorecloud.io/discover/v2", "sheet_era"),
+        ("https://www.asml.com/en/careers/find-your-job", "sheet_era"),
         # A UKG board page and its postings are not the listings.
         (
             "https://recruiting.ultipro.com/SEA1007SEACO/JobBoard/7851737e-66c7-908f-77e9-6d69f4eb0ead/",
@@ -396,6 +406,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "sitecore_search",
         "radancy",
         "paradox",
         "talentlyft",
@@ -471,6 +482,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "sitecore_search",
         "radancy",
         "paradox",
         "talentlyft",
@@ -536,6 +548,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "sitecore_search",
         "radancy",
         "paradox",
         "talentlyft",
@@ -603,6 +616,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "recruitcrm",
         "freshteam",
         "paycor",
+        "sitecore_search",
         "radancy",
         "paradox",
         "talentlyft",

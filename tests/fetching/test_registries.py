@@ -40,6 +40,7 @@ FORMATS = (
     ("eightfold", "read_eightfold", {"needs_company", "authoritative"}),
     ("adp", "read_adp", {"needs_company", "authoritative"}),
     ("adp_myjobs", "read_adp_myjobs", {"needs_company", "authoritative"}),
+    ("sitecore_search", "read_sitecore_search", {"needs_company", "authoritative"}),
     ("brassring", "read_brassring", {"needs_company", "authoritative"}),
     ("paylocity", "read_paylocity", {"needs_company", "authoritative"}),
     ("acquiretm", "read_acquiretm", {"needs_company", "authoritative"}),
