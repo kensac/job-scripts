@@ -203,6 +203,22 @@ CASES = [
         "sempra",
     ),
     (
+        "https://pcctalentacquisitionportal.tal.net/vx/lang-en-GB/mobile-0/appcentre-ext/brand-7/"
+        "xf-4529f9c669c1/candidate/jobboard/vacancy/3/adv/?start=100",
+        "oleeo",
+        "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-ext/brand-7/"
+        "candidate/jobboard/vacancy/3/feed",
+        "pcctalentacquisitionportal",
+    ),
+    (
+        "https://PCCTalentAcquisitionPortal.tal.net/vx/mobile-0/appcentre-1/brand-7/"
+        "candidate/jobboard/vacancy/3",
+        "oleeo",
+        "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-1/brand-7/"
+        "candidate/jobboard/vacancy/3/feed",
+        "pcctalentacquisitionportal",
+    ),
+    (
         "https://recruiting2.ultipro.com/TRI1026TAGE/JobBoard/ea99d9d7-8281-44bc-8c5b-2dd2b13104b9/"
         "?q=&o=postedDateDesc",
         "ukg",
@@ -377,6 +393,9 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://phe.tbe.taleo.net/phe03/ats/careers/v2/searchResults?org=ALEXANDRIARE",
         "https://phe.tbe.taleo.net/errorpages/page_not_found_404.html.en",
         "https://phe.tbe.taleo.net/dispatcher/servlet/DispatcherServlet?org=VPH&cws=42",
+        "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-ext/brand-7/candidate/"
+        "so/pm/1/pl/3/opp/25568-Quality-Director/en-GB",
+        "https://www.tal.net/vx/candidate/jobboard/vacancy/3/feed",
     ],
 )
 def test_a_platform_page_that_names_no_tenant_reduces_to_nothing(url):

@@ -43,6 +43,7 @@ FORMATS = (
     ("brassring", "read_brassring", {"needs_company", "authoritative"}),
     ("paylocity", "read_paylocity", {"needs_company", "authoritative"}),
     ("acquiretm", "read_acquiretm", {"needs_company", "authoritative"}),
+    ("oleeo", "read_oleeo", {"needs_company", "authoritative"}),
     ("jazzhr", "read_jazzhr", {"needs_company", "authoritative"}),
     ("jobvite", "read_jobvite", {"needs_company", "authoritative"}),
     ("bamboohr", "read_bamboohr", {"needs_company", "authoritative", "text_needs_browser"}),

@@ -1727,15 +1727,38 @@ list answers 200 with "Position not found or no longer available", 383
 characters, which the static gate sends on to the browser and the closed
 check reads. So the format has no resolver.
 
-**Oleeo (`*.tal.net`) is not a board format.** Its Atom feed,
-`/vx/candidate/jobboard/vacancy/<n>/feed`, is public but carries only the
-title and link. On 2026-11-01 nine of eleven finance tenants answered their
-search page with a captcha ("Quick Check Needed", Oleeo Protect), and the
-posting pages their feeds link answered it too: Evercore's, Rothschild's and
-Perella Weinberg's on the first request, Jefferies' on three of seven requests
-spaced 20 seconds apart. No page tier reads past it, so those postings could
-not be checked. The two tenants with no captcha (Morgan Stanley's and
-BlackRock's campus sites) publish no feed.
+**An Oleeo (`*.tal.net`) board is its Atom feed, held to the count its
+search list states.** The listings URL is the board's feed,
+`https://<tenant>.tal.net/vx/[<site segments>/]candidate/jobboard/vacancy/<n>/feed`
+(kind `oleeo`), one unpaged document of every opportunity the board lists,
+each with its title, link, publication date and the fields the tenant shows
+in its list (Precision Castparts: `City:` and `State:` lines). It states no
+count, so `read_oleeo` also reads the first page of the same board's search
+list, `.../vacancy/<n>/adv/`, which states "N results match" (or, empty,
+`no_results_message`) and links the feed it belongs to; a page that names
+another board's feed, or neither a count nor that notice, fails the pull. The
+pull is complete only when the feed holds exactly as many entries as the list
+counts. The count is of rows, not postings: four of Precision Castparts'
+opportunities are listed twice, identical in every field and adjacent, in the
+feed and in the list alike (and under every filter tried, Portland 67 rows
+for 65 opportunities), so on 2026-12-13 the list said 858, the feed held 858
+entries and a walk of the list read 858 rows, all three folding to the same
+854 opportunities; two pulls matched. The list is not the listing: it is
+paged by offset over a live board, a request per 100 rows, while the feed is
+one consistent document. Lazard's board, empty that day, answered an empty
+feed and the notice. Rows name no employer and carry no text. A posting,
+`/vx/mobile-0/appcentre-ext/brand-<b>/candidate/so/pm/1/pl/<n>/opp/<id>-<slug>/en-GB`,
+is server rendered without JSON-LD, and the static tier reads it whole: six
+of six Precision Castparts postings read 4,308 to 8,618 characters, the
+fields and the description about 1,000 characters in after the navigation,
+ending where the page in Chrome ends. So it has no resolver. An opportunity
+off the board answers 404 with 953 characters of chrome, under the static
+gate, or, posted internally, 200 with its page, so closures come from the
+pull. On 2026-11-01 nine of eleven finance tenants answered their search page
+with a captcha ("Quick Check Needed", Oleeo Protect), and their postings
+answered it too, Jefferies' on three of seven requests spaced 20 seconds
+apart; no page tier reads past it and such a board fails its pull on the
+list. Morgan Stanley's and BlackRock's campus sites publish no feed.
 
 ## A switched-off source holds no posting available
 
