@@ -114,6 +114,24 @@ AV_BNC_ROW = (
 )
 
 
+# Copied from Lululemon's live page on 2026-12-13, served on its own domain
+# with no avature.net host. The place is padded with runs of spaces around
+# its separators, and the legend carries no `__text` level.
+AV_LULULEMON = (
+    '<article class="article article--result"><div class="article__header">'
+    '<div class="article__header__text"><h3 class="article__header__text__title '
+    'article__header__text__title--5"><a href="https://careers.lululemon.com/en_US/careers/'
+    'JobDetail/{slug}/{id}"> {title} </a></h3><div class="article__header__text__subtitle">'
+    "<span> United States of America                    \u00b7                    Texas"
+    "                    \u00b7                    Dallas </span></div></div>"
+    '<div class="article__header__actions custom--button item--detail--link only--desktop">'
+    '<a class="apply" href="https://careers.lululemon.com/en_US/careers/ApplicationMethods?'
+    'jobId={id}" tabindex="0"> Apply </a></div></div><div class="article__content"> Who We Are'
+    " lululemon is an innovative performance apparel company...</div></article>"
+)
+LULULEMON = "https://careers.lululemon.com/en_US/careers/SearchJobs"
+
+
 def _av_table(rows: str) -> str:
     return (
         '<table class="table table--default table--jobs"><thead><tr>'
@@ -131,7 +149,8 @@ def _av_article(template: str, n: int) -> str:
 def _av_page(articles: str, next_link: str = "", legend: str = "") -> str:
     """A search page around its results, laid out as the live pages are."""
     return (
-        f'<html><body><div class="list-controls list-controls--top clearfix">{legend}'
+        '<html><head><meta name="avature.portal.id" content="4"/></head>'
+        f'<body><div class="list-controls list-controls--top clearfix">{legend}'
         f'<nav aria-label="Pagination Navigation">{next_link}</nav></div>'
         f'<div class="results results--listed">{articles}</div></body></html>'
     )
@@ -342,3 +361,33 @@ def test_avature_counts_a_french_legend(monkeypatch):
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body, "", legend)))
     with pytest.raises(PartialPull):
         formats.fetch_listings("https://bnc.avature.net/fr_CA/careers/SearchJobs", "National Bank")
+
+
+def test_avature_reads_a_tenant_on_its_own_domain_to_its_legend(monkeypatch):
+    """Lululemon on 2026-12-13: careers.lululemon.com serves the search with
+    no avature.net host, its legend is `list-controls__legend` ("1-10 of 977
+    results"), and its place is padded with spaces. Read as a template with
+    no count, a walk one row short would have passed as complete."""
+    legend = '<div class="list-controls__legend" tabindex="0"> 1-2 of 3 results </div>'
+    body = "".join(_av_article(AV_LULULEMON, n) for n in (1, 2))
+    _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body, "", legend)))
+    assert formats.kind(LULULEMON) == "avature"
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(LULULEMON, "lululemon")
+    [first, _] = raised.value.postings
+    assert first.url == "https://careers.lululemon.com/en_US/careers/JobDetail/Role-1/1"
+    assert first.locations == ["United States of America \u00b7 Texas \u00b7 Dallas"]
+
+    legend = legend.replace("of 3", "of 2")
+    _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body, "", legend)))
+    assert len(formats.fetch_listings(LULULEMON, "lululemon")) == 2
+
+
+def test_a_search_path_on_a_site_that_is_not_avatures_fails_the_pull(monkeypatch):
+    """Off avature.net the format is known by its path alone, so a page that
+    names no Avature portal is another site's, and reading it as an empty
+    board would retire every posting the source had."""
+    page = _av_page("").replace('<meta name="avature.portal.id" content="4"/>', "")
+    _av_serve(monkeypatch, lambda url: _AvResp(url, page))
+    with pytest.raises(ValueError, match="not an Avature portal page"):
+        formats.fetch_listings("https://careers.example.com/en_US/careers/SearchJobs", "Example")

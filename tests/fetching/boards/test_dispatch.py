@@ -104,6 +104,23 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
             "https://recruiting2.ultipro.com/MES1003MFAC/JobBoard/69451223-cdce-4faf-9407-23a2cd5ac83b/JobBoardView/LoadSearchResults",
             "ukg",
         ),
+        # A tenant moved to rec.pro.ukg.net, where the ultipro hosts 404 it.
+        (
+            "https://weyerhaeuser.rec.pro.ukg.net/WEY1001WEYE/JobBoard/29f87a50-a2b7-400b-9a35-308261dedb42/JobBoardView/LoadSearchResults",
+            "ukg",
+        ),
+        (
+            "https://weyerhaeuser.rec.pro.ukg.net/WEY1001WEYE/JobBoard/29f87a50-a2b7-400b-9a35-308261dedb42/OpportunityDetail?opportunityId=6b49f306-fe49-4c24-9580-981ad31d3172",
+            "sheet_era",
+        ),
+        # An Avature tenant on its own domain is known by its search path.
+        ("https://careers.lululemon.com/en_US/careers/SearchJobs", "avature"),
+        ("https://careers.ralphlauren.com/en_US/CareersCorporate/SearchJobsCorporate", "avature"),
+        ("https://careers.lululemon.com/en_US/careers/JobDetail/Role/66353", "sheet_era"),
+        # Workday's site named SearchJobs is Workday's; a lowercase path is no
+        # Avature page.
+        ("https://fis.wd5.myworkdayjobs.com/wday/cxs/fis/SearchJobs/jobs", "workday"),
+        ("https://magnifyyourtalent.com/searchjobs/", "sheet_era"),
         # A UKG board page and its postings are not the listings.
         (
             "https://recruiting.ultipro.com/SEA1007SEACO/JobBoard/7851737e-66c7-908f-77e9-6d69f4eb0ead/",

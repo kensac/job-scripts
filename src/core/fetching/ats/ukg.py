@@ -16,6 +16,13 @@ from core.fetching.ats.common import (
     parse_posted_date,
 )
 
+# The hosts a UKG board is served from: recruiting.ultipro.com and its
+# numbered siblings for most tenants, and a tenant's own label on
+# rec.pro.ukg.net for one moved there, where the ultipro hosts answer its
+# board 404 (Weyerhaeuser, 2026-12-13). Both serve the same search, posting
+# page and robots.txt.
+UKG_HOST = re.compile(r"recruiting\d*\.ultipro\.(?:com|ca)|[a-z0-9-]+\.rec\.pro\.ukg\.net")
+
 
 def ukg_place(loc: dict) -> str:
     """A UKG location as city, state and country codes, else the tenant's own
@@ -55,9 +62,9 @@ class Ukg(AtsResolver):
     name = "ukg"
     # The slash keeps the markers out of the mail domains, which inherit
     # resolver markers.
-    markers = ("ultipro.com/", "ultipro.ca/")
+    markers = ("ultipro.com/", "ultipro.ca/", "rec.pro.ukg.net/")
     _JOB = re.compile(
-        r"(recruiting\d*\.ultipro\.(?:com|ca))/([^/]+)/JobBoard/([0-9a-fA-F-]{36})"
+        rf"({UKG_HOST.pattern})/([^/]+)/JobBoard/([0-9a-fA-F-]{{36}})"
         r"/OpportunityDetail\?(?:[^#]*&)?opportunityId=([0-9a-fA-F-]{36})"
     )
 

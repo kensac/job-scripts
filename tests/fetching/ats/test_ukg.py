@@ -76,3 +76,25 @@ def test_ukg_gone_only_when_the_opportunity_says_closed(monkeypatch):
     ):
         monkeypatch.setattr(res, "get", lambda u, r=reply, **kw: r)
         assert res.fetch(_POSTING).status is want
+
+
+def test_ukg_resolves_a_tenant_on_rec_pro_ukg_net(monkeypatch):
+    """Weyerhaeuser's board is on weyerhaeuser.rec.pro.ukg.net, where its
+    posting page embeds the opportunity as on the ultipro hosts
+    (2026-12-13); the posting is read on its own host."""
+    posting = (
+        "https://weyerhaeuser.rec.pro.ukg.net/WEY1001WEYE/JobBoard/"
+        "29f87a50-a2b7-400b-9a35-308261dedb42/OpportunityDetail"
+        "?opportunityId=6b49f306-fe49-4c24-9580-981ad31d3172"
+    )
+    assert resolvers.canonicalize(f"{posting}&sourceId=x") == posting
+    asked = []
+    res = Ukg()
+
+    def get(url, **kw):
+        asked.append(url)
+        return _page(_OPEN)
+
+    monkeypatch.setattr(res, "get", get)
+    assert res.fetch(posting).ok
+    assert asked == [posting]

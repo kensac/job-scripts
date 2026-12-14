@@ -1130,8 +1130,11 @@ takes the jobs row first.
 
 **A UKG board is read through the search its page calls, and its text
 through the posting page.** UKG Pro Recruiting (UltiPro, kind `ukg`) serves
-boards at `https://recruiting.ultipro.com/<tenant>/JobBoard/<board>/`, and on
-`recruiting2.ultipro.com` for other tenants. The listings URL is the board's
+boards at `https://recruiting.ultipro.com/<tenant>/JobBoard/<board>/`, on
+`recruiting2.ultipro.com` for other tenants, and on a host of the tenant's own
+under `rec.pro.ukg.net` for a tenant moved there, whose board the ultipro hosts
+answer 404 (Weyerhaeuser, `weyerhaeuser.rec.pro.ukg.net`, 217 of 217 and its
+posting pages the same, 2026-12-13). The listings URL is the board's
 search endpoint, `.../JobBoard/<board>/JobBoardView/LoadSearchResults`, a POST
 taking `Top` and `Skip` that states `totalCount`. A page past the end is empty
 and states 0, so the count is read off the first page; a board that does not
@@ -1375,15 +1378,20 @@ search engines.
 Avature has no listings API: a tenant's search page is server-rendered HTML in
 a template the tenant designs, and the listings URL is that page on the
 tenant's `*.avature.net` host (`https://twosigma.avature.net/careers/OpenRoles`),
-which redirects to a custom domain where there is one. The custom domain
-cannot be told from any other site by its URL. The tenant fixes the page size
+which redirects to a custom domain where there is one. A tenant with no
+avature.net host is read on its own domain, where the format is known by the
+search page's path, `[/<locale>]/<portal>/SearchJobs[<variant>]`
+(`https://careers.lululemon.com/en_US/careers/SearchJobs`, 977 of its stated
+977, 2026-12-13). Every portal page names its portal in a
+`<meta name="avature.portal.id">` tag (seven tenants, 2026-12-13), so a first
+page without one is another site's and fails the pull. The tenant fixes the page size
 (6 to 25 on 2026-10-05) whatever is asked, and names the offset parameter
 itself: Siemens pages by `folderOffset` and answers its first page to every
 `jobOffset`. So `read_avature` reads only the page's `paginationNextLink`. The RSS
 feed returns the same 20 items at any offset, and the sitemap lists no postings
 on some tenants (Two Sigma), so neither is a listings source. Some templates
-state the count ("1-12 of 348 results"), others none (Two Sigma, Koch) or
-"999+" (Siemens). A search serves no row past offset 2,000 (Koch answers 406,
+state the count ("1-12 of 348 results", in `list-controls__legend` at
+Lululemon), others none (Two Sigma, Koch) or "999+" (Siemens). A search serves no row past offset 2,000 (Koch answers 406,
 Siemens an empty page and, from 2026-12, a 500 that its own next link leads
 to), so the walk stops once it has read 2,000 rows and never asks past them.
 A pull is complete when it reaches the stated count,
