@@ -1418,22 +1418,28 @@ itself: Siemens pages by `folderOffset` and answers its first page to every
 feed returns the same 20 items at any offset, and the sitemap lists no postings
 on some tenants (Two Sigma), so neither is a listings source. Some templates
 state the count ("1-12 of 348 results", in `list-controls__legend` at
-Lululemon), others none (Two Sigma, Koch) or "999+" (Siemens). A search serves no row past offset 2,000 (Koch answers 406,
+Lululemon, and only in the `pagination__legend` at Mettler Toledo), others none (Two Sigma, Koch) or "999+" (Siemens). A search serves no row past offset 2,000 (Koch answers 406,
 Siemens an empty page and, from 2026-12, a 500 that its own next link leads
 to), so the walk stops once it has read 2,000 rows and never asks past them.
 A pull is complete when it reaches the stated count,
 or, with no count, ends under that window; meeting a posting it already read
 (the list moved or wrapped) or an article it cannot parse is partial too.
-Results are `article--result` elements, or rows of a `table--jobs` table
-(National Bank); a detail link is `JobDetail/<slug>/<id>` or, at Macquarie,
-`JobDetail?jobId=<id>`. A row whose link has no title is unparsed, so the pull
+Results are `article--result` elements, rows of a `table--jobs` table
+(National Bank), or items of a `list--jobs` list (Mettler Toledo, 548 of its
+stated 548 on 2026-12-13, where a template with neither read no rows and
+passed as complete); a detail link is `JobDetail/<slug>/<id>`, at Macquarie
+`JobDetail?jobId=<id>`, and at Smurfit Westrock `FolderDetail/<slug>/<id>`
+(837 of its stated 837 on 2026-12-13), a posting page with JobPosting
+JSON-LD like the rest. A share link carries a posting's address in its query
+and is never read as one. A row whose link has no title is unparsed, so the pull
 is partial: National Bank's English list left 2 of 411 titles blank on
 2026-11-01 (French only), while its `fr_CA` list is complete. The count may be
 "result(s)" or "résultats". Fields sit wherever the template puts them: a
 place is a `list-item-location` span, a field labelled Location, a detail
 whose icon is labelled "Office Location:" (Macquarie), the column headed
-"Location(s)" (National Bank), or an unlabelled span under the title, and
-Pomerleau shows none. IBM's and Delta's tenants answer every page with a 202
+"Location(s)" (National Bank), an unlabelled span under the title, or, at
+Mettler Toledo, the spans between the category and the date
+("Maharashtra, Mumbai, India"), and Pomerleau shows none. IBM's and Delta's tenants answer every page with a 202
 challenge, also to a browser-fingerprinted client, so they are not sources
 (IBM is read through its own search API, `read_ibm`).
 
