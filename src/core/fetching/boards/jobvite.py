@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime
 import re
 from urllib.parse import urlparse
 
@@ -15,6 +14,7 @@ from core.fetching.boards.common import (
     posting_from_listing,
     url_segments,
 )
+from core.fetching.boards.dates import month_first_date
 from core.fetching.posting import JobPosting
 
 # The listings URL is the careers page, jobs.jobvite.com/{slug}/jobs.
@@ -36,14 +36,6 @@ _JOBVITE_FIELDS = (
 # `companyEId` its scripts are configured with. Both page generations seen
 # carry it (Nutanix, Metropolitan Transportation Authority, 2026-11-01).
 _JOBVITE_COMPANY_ID = re.compile(r"companyEId:\s*'([A-Za-z0-9]+)'")
-
-
-def _jobvite_posted(text: str | None) -> int:
-    try:
-        day = datetime.datetime.strptime(f"{text} +0000", "%m/%d/%Y %z")
-    except ValueError:
-        return 0
-    return int(day.timestamp())
 
 
 def read_jobvite(url: str, company: str) -> list[JobPosting]:
@@ -107,7 +99,7 @@ def read_jobvite(url: str, company: str) -> list[JobPosting]:
             raw.get("title"),
             where,
             f"https://jobs.jobvite.com/{slug.group(1)}/job/{job_id}",
-            _jobvite_posted(raw.get("date")),
+            month_first_date(raw.get("date")),
             raw=raw,
             description=join_posting_sections(raw.get("title"), "; ".join(where), texts[job_id]),
         )

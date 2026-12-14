@@ -68,6 +68,7 @@ from core.fetching.boards.clearcompany import (
     clearcompany_board_on_page,
     read_clearcompany,
 )
+from core.fetching.boards.cognizant import COGNIZANT_FEED, COGNIZANT_HOST, read_cognizant
 from core.fetching.boards.comeet import COMEET_BOARD, COMEET_HOST, comeet_board_of, read_comeet
 from core.fetching.boards.common import BOARD_NOT_FOUND, Board, url_segments
 from core.fetching.boards.curately import (
@@ -90,6 +91,7 @@ from core.fetching.boards.dover import (
     read_dover,
 )
 from core.fetching.boards.eightfold import eightfold_board_of, read_eightfold
+from core.fetching.boards.eog import EOG_HOST, EOG_SEARCH, read_eog
 from core.fetching.boards.freshteam import (
     FRESHTEAM_DOMAIN,
     FRESHTEAM_FEED,
@@ -178,6 +180,7 @@ from core.fetching.boards.selectminds import (
     read_selectminds,
     selectminds_board_of,
 )
+from core.fetching.boards.shopify import SHOPIFY_HOST, SHOPIFY_JOBS, read_shopify
 from core.fetching.boards.smartrecruiters import (
     SMARTRECRUITERS_API,
     read_smartrecruiters,
@@ -438,6 +441,31 @@ FORMATS = (
             a.host == "www.google.com" and a.path == "/about/careers/applications/jobs/feed.xml"
         ),
         read_google,
+        needs_company=True,
+        authoritative=True,
+    ),
+    # One Indeed-style XML feed of every posting, held to the count its list
+    # page states. The site is Cognizant's own build, so its host is the mark.
+    BoardFormat(
+        "cognizant",
+        lambda a: a.host == COGNIZANT_HOST and bool(COGNIZANT_FEED.fullmatch(a.path)),
+        read_cognizant,
+        needs_company=True,
+        authoritative=True,
+    ),
+    # One server-rendered page of every role, held to the count it states.
+    BoardFormat(
+        "shopify",
+        lambda a: a.host == SHOPIFY_HOST and a.path.rstrip("/") == SHOPIFY_JOBS,
+        read_shopify,
+        needs_company=True,
+        authoritative=True,
+    ),
+    # EOG's SmartSearch portal: one page of every opening, no count.
+    BoardFormat(
+        "eog",
+        lambda a: a.host == EOG_HOST and a.path.lower() == EOG_SEARCH,
+        read_eog,
         needs_company=True,
         authoritative=True,
     ),
