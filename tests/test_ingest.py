@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 
+from prometheus_client import REGISTRY
+
 from api import db, fetching, page_refresh, verdicts
 from core import catalog
 from core.fetching.ats import resolvers
@@ -386,3 +388,35 @@ def test_a_name_lookup_failure_defers_only_a_board_that_pulled_recently():
     assert not ingest._worker_could_not_resolve("dns-stale", lookup)
     # Not a lookup failure at all.
     assert not ingest._worker_could_not_resolve("dns-fresh", ValueError("bad json"))
+
+
+def test_ingest_counts_by_listing_format_never_by_source(monkeypatch):
+    """The ingest counter carries the source's listing format, a fixed set,
+    not its name. A label per source was one series per source and stage,
+    33k of them at 6.6k sources, which made /metrics take 17 s to render and
+    failed the worker's healthcheck through every big ingest."""
+    make_source("rocketlab")
+    url = db.query_one("SELECT listings_url FROM sources WHERE name = 'rocketlab'")["listings_url"]
+    stage = {"format": formats.kind(url), "stage": "fetched"}
+    before = REGISTRY.get_sample_value("jobtracker_ingest_jobs_total", stage) or 0.0
+
+    async def no_fetch(*a, **kw):
+        return None, None
+
+    monkeypatch.setattr(
+        formats, "fetch_listings", lambda *a, **kw: [_posting("Engineer I"), _posting("Intern")]
+    )
+    monkeypatch.setattr(page_refresh, "refresh_content", no_fetch)
+    task_id = make_task("ingest_source", {"source": "rocketlab"})
+
+    asyncio.run(ingest.handle_ingest_source(task_id, {"source": "rocketlab"}))
+
+    assert REGISTRY.get_sample_value("jobtracker_ingest_jobs_total", stage) == before + 2
+    labels = {
+        name
+        for metric in REGISTRY.collect()
+        if metric.name == "jobtracker_ingest_jobs"
+        for sample in metric.samples
+        for name in sample.labels
+    }
+    assert labels == {"format", "stage"}

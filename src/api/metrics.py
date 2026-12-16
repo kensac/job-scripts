@@ -135,10 +135,16 @@ REAPER_REQUEUES = Counter(
     "jobtracker_reaper_requeues_total",
     "Tasks requeued after their worker died",
 )
+# By listing format (core.fetching.boards.formats, a fixed set), never by
+# source: a label per source made one series per source and stage, 33k of them
+# at 6.6k sources, and a /metrics page that took 17 s to render, which failed
+# the worker's healthcheck through every big ingest. What each source pulled is
+# on its ingest tasks (the admin ingest summary).
 INGEST_JOBS = Counter(
     "jobtracker_ingest_jobs_total",
-    "Ingest pipeline stages",
-    ["source", "stage"],  # fetched | upserted | checked
+    "Postings through each ingest stage, by listing format",
+    # stage: retired | fetched | title_pattern_missed | title_excluded | upserted | cached
+    ["format", "stage"],
 )
 AI_COST_USD = Counter(
     "jobtracker_ai_cost_usd_total",
