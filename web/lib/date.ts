@@ -34,3 +34,32 @@ export function formatDate(
 }
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * The day a job board posted something, for views rendered in the browser
+ * only (it reads the viewer's time zone, so server-rendered output must not
+ * use it; see `formatDate`).
+ *
+ * Boards give either a day or a moment. A day is stored as midnight UTC, and
+ * is that calendar day wherever the viewer is. A moment is the viewer's local
+ * day, like every other timestamp on the page: Robinhood's 03:03 UTC on
+ * Dec 15 is 10:03 PM on Dec 14 in New York, the day Date Added shows for the
+ * same posting.
+ */
+export function formatPostedDate(
+  value: string,
+  preset: DatePreset = 'mediumDate',
+): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const wholeDay =
+    DATE_ONLY.test(value) ||
+    (date.getUTCHours() === 0 &&
+      date.getUTCMinutes() === 0 &&
+      date.getUTCSeconds() === 0 &&
+      date.getUTCMilliseconds() === 0)
+  return date.toLocaleDateString('en-US', {
+    ...DATE_PRESETS[preset],
+    ...(wholeDay && { timeZone: 'UTC' }),
+  })
+}

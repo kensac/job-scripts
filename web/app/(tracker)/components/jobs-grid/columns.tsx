@@ -3,8 +3,8 @@ import { themeQuartz } from 'ag-grid-community'
 import { Flag, Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ExtLink, labelType, quietLink } from '@/app/admin/ui/kit'
-import { fmtCompYearly, fmtDate } from '@/app/admin/lib/format'
-import { formatDate } from '@/lib/date'
+import { fmtCompYearly } from '@/app/admin/lib/format'
+import { formatDate, formatPostedDate } from '@/lib/date'
 import { postingState } from '@/lib/jobs/tracker/posting-state'
 import type { JobPatch, JobRow } from '@/lib/jobs/tracker/types'
 import { cn } from '@/lib/utils'
@@ -376,7 +376,7 @@ export function boardColumns({
       },
       sortable: true,
       width: 130,
-      valueFormatter: (p) => (p.value ? fmtDate(String(p.value)) : ''),
+      valueFormatter: (p) => (p.value ? formatPostedDate(String(p.value)) : ''),
     },
     {
       field: 'date_applied',
@@ -387,7 +387,7 @@ export function boardColumns({
       editable: true,
       cellEditor: 'agDateStringCellEditor',
       // Date-only strings parse as UTC midnight; format them as local.
-      valueFormatter: (p) => (p.value ? fmtDate(String(p.value)) : ''),
+      valueFormatter: (p) => (p.value ? formatPostedDate(String(p.value)) : ''),
     },
     {
       colId: 'waiting',

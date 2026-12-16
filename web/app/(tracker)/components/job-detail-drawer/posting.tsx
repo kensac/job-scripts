@@ -1,4 +1,5 @@
-import { fmtCompYearly, fmtDate, fmtDateTime } from '@/app/admin/lib/format'
+import { fmtCompYearly, fmtDateTime } from '@/app/admin/lib/format'
+import { formatPostedDate } from '@/lib/date'
 import {
   DrawerSection,
   EmptyText,
@@ -34,7 +35,7 @@ export function PostingFacts({ job }: { job: JobDetail['job'] }) {
         {job.locations.length > 0 && <span>{job.locations.join('; ')}</span>}
         {job.date_posted && (
           <span className="tabular-nums">
-            posted {fmtDate(job.date_posted)}
+            posted {formatPostedDate(job.date_posted)}
           </span>
         )}
         {comp && (
