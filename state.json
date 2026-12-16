@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "18e0929989310cfb5cee7de98e30889ec0bbf857",
-      "branch": "merge-queue/batch-437",
-      "commits": {
-        "2540": "87ded67c04aae244d26774a00268104dc74d01f6"
-      },
-      "created_at": "2026-12-16T04:08:37+00:00",
-      "head": "87ded67c04aae244d26774a00268104dc74d01f6",
-      "id": 437,
-      "prs": [
-        2540
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "a8d6de78d1796ec6",
-  "dashboard_times_digest": "56573622578e19b0",
-  "dashboard_written_at": "2026-12-16T04:08:37+00:00",
-  "entries": {
-    "2540": {
-      "batch_limit": null,
-      "comment_id": 7758868033,
-      "enqueued_at": "2026-12-16T04:08:37+00:00",
-      "head": "d7018e2c478b62fb8bffd919d3b920a5ffdb6fa9",
-      "own_checks_superseded": true,
-      "pr": 2540,
-      "priority": 0,
-      "status_digest": "7c01b36daa22a2b9"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "0a9e61167f1f838b",
+  "dashboard_times_digest": "b0d551cad10b0ea3",
+  "dashboard_written_at": "2026-12-16T04:10:41+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2109,13 +2083,20 @@
       "queued_at": "2026-12-14T07:15:23+00:00",
       "tested_since": "2026-12-14T07:15:23+00:00",
       "title": "Change a person's source selection from a shell"
+    },
+    {
+      "at": "2026-12-16T04:10:41+00:00",
+      "author": "kensac",
+      "batch": 437,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2540,
+      "queued_at": "2026-12-16T04:08:37+00:00",
+      "tested_since": "2026-12-16T04:08:37+00:00",
+      "title": "Land through a later passed batch without waiting for the ones before it"
     }
   ],
   "landed": [
-    {
-      "head": "992a18ee4c891b0c1a17c3a37f9da30ecfc2288a",
-      "pr": 2340
-    },
     {
       "head": "ece4ae1df172e6edee29e6960ffa48ec7deb8469",
       "pr": 2342
@@ -2511,6 +2492,10 @@
     {
       "head": "4cbb7185d297a123955cac39eab45baa936f1855",
       "pr": 2538
+    },
+    {
+      "head": "d7018e2c478b62fb8bffd919d3b920a5ffdb6fa9",
+      "pr": 2540
     }
   ],
   "next_batch": 438,
