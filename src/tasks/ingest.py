@@ -138,7 +138,9 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     candidates = [
         p for p in pull.admitted if p.active and p.url and p.date_posted >= FALLBACK_CUTOFF_TS
     ]
-    cache_counts = await _cache_pages(task_id, source["name"], candidates)
+    cache_counts = await _cache_pages(
+        task_id, source["name"], formats.kind(source["listings_url"]), candidates
+    )
     if cache_counts is None:
         return
     # The counts the health detectors read: a feed that returned nothing, a
@@ -232,7 +234,8 @@ def _record_pull(
     # than an empty board) records no absence. jobs.active is frozen and not
     # written (docs/agents/architecture-migration.md, the jobs.active
     # contract).
-    authoritative = formats.format_for_url(source["listings_url"]).authoritative
+    board_format = formats.format_for_url(source["listings_url"])
+    authoritative = board_format.authoritative
     observed = catalog.observe(
         source["name"],
         task_id,
@@ -243,13 +246,13 @@ def _record_pull(
     pull = _RecordedPull(
         fetched, pattern_matched, admitted, pattern_enforced, observed, listings_inline
     )
-    metrics.INGEST_JOBS.labels(source["name"], "retired").inc(pull.retired)
-    metrics.INGEST_JOBS.labels(source["name"], "fetched").inc(fetched)
-    metrics.INGEST_JOBS.labels(source["name"], "title_pattern_missed").inc(
+    metrics.INGEST_JOBS.labels(board_format.name, "retired").inc(pull.retired)
+    metrics.INGEST_JOBS.labels(board_format.name, "fetched").inc(fetched)
+    metrics.INGEST_JOBS.labels(board_format.name, "title_pattern_missed").inc(
         fetched - len(pattern_matched)
     )
-    metrics.INGEST_JOBS.labels(source["name"], "title_excluded").inc(fetched - len(admitted))
-    metrics.INGEST_JOBS.labels(source["name"], "upserted").inc(upserted)
+    metrics.INGEST_JOBS.labels(board_format.name, "title_excluded").inc(fetched - len(admitted))
+    metrics.INGEST_JOBS.labels(board_format.name, "upserted").inc(upserted)
     logger.info(
         f"Ingest {source['name']}: fetched {fetched}, "
         f"pattern missed {fetched - len(pattern_matched)}, "
@@ -466,10 +469,11 @@ async def _pull(
 
 
 async def _cache_pages(
-    task_id: int, source: str, candidates: list[JobPosting]
+    task_id: int, source: str, board_format: str, candidates: list[JobPosting]
 ) -> dict[str, int] | None:
     """Store the page text of every candidate that has none, and count what
-    happened. None when the task was cancelled part way."""
+    happened. None when the task was cancelled part way. `board_format` is
+    the source's listing format, the label its metrics carry."""
     # One query to learn which postings already have text, instead of a
     # round trip per posting. The largest source carries ~2,800 active jobs
     # and almost all of them are already cached, so the per-posting form was
@@ -499,7 +503,7 @@ async def _cache_pages(
         if listed:
             await asyncio.to_thread(page_fetches.record_many, list(listed))
             cached += len(listed)
-            metrics.INGEST_JOBS.labels(source, "cached").inc(len(listed))
+            metrics.INGEST_JOBS.labels(board_format, "cached").inc(len(listed))
             listed.clear()
 
     for i, p in enumerate(candidates):
@@ -556,7 +560,7 @@ async def _cache_pages(
                 fetch_failed += 1
             continue
         cached += 1
-        metrics.INGEST_JOBS.labels(source, "cached").inc()
+        metrics.INGEST_JOBS.labels(board_format, "cached").inc()
         if cached % 5 == 0:
             set_progress(task_id, i + 1, len(candidates), source)
     await store_listed()
