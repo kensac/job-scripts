@@ -47,6 +47,13 @@ workflows = ["ci.yml", "gitleaks.yml"]
 # A fast-forward made with the workflow token starts no workflow, so the
 # queue dispatches the image build after landing.
 after_land_dispatch = ["build-push-ghcr.yml"]
+# A batch is built on the candidate of the batch before it, so a later batch
+# that passed has tested every earlier one's changes too. Land through it at
+# once instead of waiting for the earlier batches' own runs. Branch
+# protection still judges the commit main moves to, the passed candidate; the
+# earlier candidates join the untested commits a batch of several already
+# puts on main.
+optimistic = true
 
 # An issue the queue keeps up to date: what is queued, the batches testing,
 # and a week of analytics.
