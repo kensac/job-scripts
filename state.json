@@ -1,9 +1,35 @@
 {
-  "batches": [],
-  "dashboard_digest": "87366f0fcc5786a9",
-  "dashboard_times_digest": "2e747740803dd4ec",
-  "dashboard_written_at": "2026-12-17T10:13:50+00:00",
-  "entries": {},
+  "batches": [
+    {
+      "base": "b9685aec87239e998a8e2a07b44feab581493f07",
+      "branch": "merge-queue/batch-444",
+      "commits": {
+        "2554": "b547e8ecde2a950dd10121ca37ddb9dd404ba5a8"
+      },
+      "created_at": "2026-12-17T13:12:04+00:00",
+      "head": "b547e8ecde2a950dd10121ca37ddb9dd404ba5a8",
+      "id": 444,
+      "prs": [
+        2554
+      ],
+      "why": "the only ready entry"
+    }
+  ],
+  "dashboard_digest": "eef453d2ee47bec3",
+  "dashboard_times_digest": "2d13ccff74c06f2f",
+  "dashboard_written_at": "2026-12-17T13:12:04+00:00",
+  "entries": {
+    "2554": {
+      "batch_limit": null,
+      "comment_id": 7807047431,
+      "enqueued_at": "2026-12-17T13:12:04+00:00",
+      "head": "720de5faf17878f44353e7b6083578fcac924507",
+      "own_checks_superseded": true,
+      "pr": 2554,
+      "priority": 0,
+      "status_digest": "09b5ee47175ff626"
+    }
+  },
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2564,6 +2590,6 @@
       "pr": 2551
     }
   ],
-  "next_batch": 444,
+  "next_batch": 445,
   "version": 1
 }
