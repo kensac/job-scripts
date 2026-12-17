@@ -14,7 +14,7 @@
     "postinstall": "node scripts/entrypoints.mjs && wxt prepare"
   },
   "devDependencies": {
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@playwright/test": "1.66.0",
     "@types/chrome": "0.3.10",
