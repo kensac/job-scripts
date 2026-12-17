@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "b547e8ecde2a950dd10121ca37ddb9dd404ba5a8",
-      "branch": "merge-queue/batch-445",
-      "commits": {
-        "2557": "112f4cd610295920dee839d4b8ee4af592b53a77"
-      },
-      "created_at": "2026-12-17T14:11:26+00:00",
-      "head": "112f4cd610295920dee839d4b8ee4af592b53a77",
-      "id": 445,
-      "prs": [
-        2557
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "8d65f70643fb7ae7",
-  "dashboard_times_digest": "efe19c2680a15685",
-  "dashboard_written_at": "2026-12-17T14:11:26+00:00",
-  "entries": {
-    "2557": {
-      "batch_limit": null,
-      "comment_id": 7808665017,
-      "enqueued_at": "2026-12-17T14:11:26+00:00",
-      "head": "b3226e37c9b8cd74f5226042ab1b8118eb365f45",
-      "own_checks_superseded": true,
-      "pr": 2557,
-      "priority": 0,
-      "status_digest": "d865716e7e931ddd"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "0b5e206965563452",
+  "dashboard_times_digest": "9f4f4aedc5005320",
+  "dashboard_written_at": "2026-12-17T14:13:46+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2197,13 +2171,20 @@
       "queued_at": "2026-12-17T13:12:04+00:00",
       "tested_since": "2026-12-17T13:12:04+00:00",
       "title": "Update non-major dependencies"
+    },
+    {
+      "at": "2026-12-17T14:13:46+00:00",
+      "author": "renovate-hetzner",
+      "batch": 445,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2557,
+      "queued_at": "2026-12-17T14:11:26+00:00",
+      "tested_since": "2026-12-17T14:11:26+00:00",
+      "title": "Update dependency uvicorn to v0.57.0"
     }
   ],
   "landed": [
-    {
-      "head": "de90c38eb2a4ec865ce87407fd38809161a7d37c",
-      "pr": 2358
-    },
     {
       "head": "0c5a3d8d638166ccaab23305acb3a1d0f30ff55f",
       "pr": 2357
@@ -2599,6 +2580,10 @@
     {
       "head": "720de5faf17878f44353e7b6083578fcac924507",
       "pr": 2554
+    },
+    {
+      "head": "b3226e37c9b8cd74f5226042ab1b8118eb365f45",
+      "pr": 2557
     }
   ],
   "next_batch": 446,
