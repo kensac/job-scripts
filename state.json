@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "71227d67c64a3b3ccdbc77ff6cc68ae5c99914cc",
-      "branch": "merge-queue/batch-443",
-      "commits": {
-        "2551": "b9685aec87239e998a8e2a07b44feab581493f07"
-      },
-      "created_at": "2026-12-17T10:11:39+00:00",
-      "head": "b9685aec87239e998a8e2a07b44feab581493f07",
-      "id": 443,
-      "prs": [
-        2551
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "f19dc2aca6418bda",
-  "dashboard_times_digest": "ad968779b8685af7",
-  "dashboard_written_at": "2026-12-17T10:11:39+00:00",
-  "entries": {
-    "2551": {
-      "batch_limit": null,
-      "comment_id": 7802543728,
-      "enqueued_at": "2026-12-17T10:11:39+00:00",
-      "head": "0500b35fdebac9844e33995a11a93af14cd9075e",
-      "own_checks_superseded": true,
-      "pr": 2551,
-      "priority": 0,
-      "status_digest": "fe05778f20432f3b"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "87366f0fcc5786a9",
+  "dashboard_times_digest": "2e747740803dd4ec",
+  "dashboard_written_at": "2026-12-17T10:13:50+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2175,13 +2149,20 @@
       "queued_at": "2026-12-17T04:12:34+00:00",
       "tested_since": "2026-12-17T04:12:34+00:00",
       "title": "Update dependency prettier to v3.10.3"
+    },
+    {
+      "at": "2026-12-17T10:13:50+00:00",
+      "author": "renovate-hetzner",
+      "batch": 443,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2551,
+      "queued_at": "2026-12-17T10:11:39+00:00",
+      "tested_since": "2026-12-17T10:11:39+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
-    {
-      "head": "9826e6d27e97ed04c9362b7999a9519ec8eff21e",
-      "pr": 2353
-    },
     {
       "head": "79098d0c4335c42e29f5e4217a62cacbfd84f168",
       "pr": 2355
@@ -2577,6 +2558,10 @@
     {
       "head": "1c9dcde8df224f45ebed6ca190159e637af26a4d",
       "pr": 2549
+    },
+    {
+      "head": "0500b35fdebac9844e33995a11a93af14cd9075e",
+      "pr": 2551
     }
   ],
   "next_batch": 444,
