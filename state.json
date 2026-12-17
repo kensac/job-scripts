@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "2f1a185862c024bc8845170c0ef9361b133462a2",
-      "branch": "merge-queue/batch-453",
-      "commits": {
-        "2573": "ddd43bb8534aac50ad49d558c1ad180677f352be"
-      },
-      "created_at": "2026-12-17T23:10:21+00:00",
-      "head": "ddd43bb8534aac50ad49d558c1ad180677f352be",
-      "id": 453,
-      "prs": [
-        2573
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "221ffff4cc254ae1",
-  "dashboard_times_digest": "a4c993fb46cb9e02",
-  "dashboard_written_at": "2026-12-17T23:10:21+00:00",
-  "entries": {
-    "2573": {
-      "batch_limit": null,
-      "comment_id": 7824132863,
-      "enqueued_at": "2026-12-17T23:10:21+00:00",
-      "head": "6736106317eefdfee5493cb3b1aa7ae4911648e3",
-      "own_checks_superseded": true,
-      "pr": 2573,
-      "priority": 0,
-      "status_digest": "ce4fdc9c0ea90be3"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "7ab2fd6fca7fb529",
+  "dashboard_times_digest": "c71a386fb3563168",
+  "dashboard_written_at": "2026-12-17T23:12:53+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2285,13 +2259,20 @@
       "queued_at": "2026-12-17T22:12:45+00:00",
       "tested_since": "2026-12-17T22:12:45+00:00",
       "title": "Update dependency posthog to v8.17.3"
+    },
+    {
+      "at": "2026-12-17T23:12:53+00:00",
+      "author": "renovate-hetzner",
+      "batch": 453,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2573,
+      "queued_at": "2026-12-17T23:10:21+00:00",
+      "tested_since": "2026-12-17T23:10:21+00:00",
+      "title": "Update dependency openai to v3.69.1"
     }
   ],
   "landed": [
-    {
-      "head": "0bf0855de91845b22064c7c931c4f287ee2c439f",
-      "pr": 2373
-    },
     {
       "head": "6bb4d3ac912b9446a7ef658327573a25beffcbed",
       "pr": 2375
@@ -2687,6 +2668,10 @@
     {
       "head": "928341c32f84aeb91ac965da5e0bf655bfa9f8f7",
       "pr": 2571
+    },
+    {
+      "head": "6736106317eefdfee5493cb3b1aa7ae4911648e3",
+      "pr": 2573
     }
   ],
   "next_batch": 454,
