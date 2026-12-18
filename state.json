@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "b84207933cd02d35c1bb56b8f80ebe1b76732aad",
-      "branch": "merge-queue/batch-462",
-      "commits": {
-        "2590": "a2f7d7d4fba2807e2f6a3b430a9f2f237ecae840"
-      },
-      "created_at": "2026-12-18T19:15:31+00:00",
-      "head": "a2f7d7d4fba2807e2f6a3b430a9f2f237ecae840",
-      "id": 462,
-      "prs": [
-        2590
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "cb65d79af038c5e5",
-  "dashboard_times_digest": "63d2de4161694c04",
-  "dashboard_written_at": "2026-12-18T19:15:31+00:00",
-  "entries": {
-    "2590": {
-      "batch_limit": null,
-      "comment_id": 7850797069,
-      "enqueued_at": "2026-12-18T19:15:31+00:00",
-      "head": "2982a69fc2328de91cc949d3b6d1f06477f8c086",
-      "own_checks_superseded": true,
-      "pr": 2590,
-      "priority": 0,
-      "status_digest": "f7c8ef6340bec529"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "7c82eb1270cd3848",
+  "dashboard_times_digest": "b052204a644eff67",
+  "dashboard_written_at": "2026-12-18T19:17:55+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2384,13 +2358,20 @@
       "queued_at": "2026-12-18T19:10:42+00:00",
       "tested_since": "2026-12-18T19:10:42+00:00",
       "title": "Update dependency posthog to v8.17.5"
+    },
+    {
+      "at": "2026-12-18T19:17:55+00:00",
+      "author": "renovate-hetzner",
+      "batch": 462,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2590,
+      "queued_at": "2026-12-18T19:15:31+00:00",
+      "tested_since": "2026-12-18T19:15:31+00:00",
+      "title": "Update dependency eslint-config-next to v16.5.2"
     }
   ],
   "landed": [
-    {
-      "head": "a2fab113f9c62c6e319a3286ac3ef2df014474f1",
-      "pr": 2390
-    },
     {
       "head": "d43dd8059b8bba7f2448351e0710c3ef1ef8698c",
       "pr": 2392
@@ -2786,6 +2767,10 @@
     {
       "head": "a8f0301428c3d4961facb02c1a73d435aac23577",
       "pr": 2588
+    },
+    {
+      "head": "2982a69fc2328de91cc949d3b6d1f06477f8c086",
+      "pr": 2590
     }
   ],
   "next_batch": 463,
