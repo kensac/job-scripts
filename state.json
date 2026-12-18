@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "7eb92f47aaa68fa304c8e384a78c079ebaf8b4f8",
-      "branch": "merge-queue/batch-455",
-      "commits": {
-        "2577": "a4ca58dd45354af4683e2dec52d5f8596b7dfcbc"
-      },
-      "created_at": "2026-12-18T08:11:52+00:00",
-      "head": "a4ca58dd45354af4683e2dec52d5f8596b7dfcbc",
-      "id": 455,
-      "prs": [
-        2577
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "5bee13692d194775",
-  "dashboard_times_digest": "944c49b28c38adc5",
-  "dashboard_written_at": "2026-12-18T08:11:52+00:00",
-  "entries": {
-    "2577": {
-      "batch_limit": null,
-      "comment_id": 7834553292,
-      "enqueued_at": "2026-12-18T08:11:52+00:00",
-      "head": "395f52e6e0ef92b06dd21645aece71b86cb6268d",
-      "own_checks_superseded": true,
-      "pr": 2577,
-      "priority": 0,
-      "status_digest": "82206164fb956f65"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "0492b01be2ec700c",
+  "dashboard_times_digest": "a00ac0664c522f19",
+  "dashboard_written_at": "2026-12-18T08:14:24+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2307,13 +2281,20 @@
       "queued_at": "2026-12-18T07:11:09+00:00",
       "tested_since": "2026-12-18T07:11:09+00:00",
       "title": "Update dependency lucide-react to v1.92.0"
+    },
+    {
+      "at": "2026-12-18T08:14:24+00:00",
+      "author": "renovate-hetzner",
+      "batch": 455,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2577,
+      "queued_at": "2026-12-18T08:11:52+00:00",
+      "tested_since": "2026-12-18T08:11:52+00:00",
+      "title": "Update dependency urllib3 to v2.8.1"
     }
   ],
   "landed": [
-    {
-      "head": "1836f9b651bd9399f149e80889d65e41bbf66fb3",
-      "pr": 2377
-    },
     {
       "head": "f8fc510218dba7f1224cd44dbbbbc8158f8bc095",
       "pr": 2378
@@ -2709,6 +2690,10 @@
     {
       "head": "8327ce8a5ab42cd3e535b9855fb77b673698d9ef",
       "pr": 2575
+    },
+    {
+      "head": "395f52e6e0ef92b06dd21645aece71b86cb6268d",
+      "pr": 2577
     }
   ],
   "next_batch": 456,
