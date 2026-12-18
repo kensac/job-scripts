@@ -803,7 +803,7 @@ requires-dist = [
     { name = "opentelemetry-sdk", specifier = "==1.46.1" },
     { name = "outcome", specifier = "==1.3.0.post0" },
     { name = "pgvector", specifier = "==0.5.1" },
-    { name = "posthog", specifier = "==8.17.4" },
+    { name = "posthog", specifier = "==8.17.5" },
     { name = "prometheus-client", specifier = "==0.26.0" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.10" },
     { name = "psycopg-pool", specifier = "==3.3.4" },
@@ -1266,7 +1266,7 @@ wheels = [
 
 [[package]]
 name = "posthog"
-version = "8.17.4"
+version = "8.17.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "distro" },
@@ -1274,9 +1274,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d5/a0/1f233e8156ccec476e81007b7fcc5d4a6bd4b53d28c90e564a259334bd67/posthog-8.17.4.tar.gz", hash = "sha256:6ef2c416b1ba7ac5691a0d02269a0b98b1f7a58b5621127fdc8bf60f9d65be37", size = 601059, upload-time = "2026-12-15T08:30:05.953Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/02/c4/a8a51e96b8211b991e69bdabe3e83811ae74bcf23a5e97104b26cd88affa/posthog-8.17.5.tar.gz", hash = "sha256:05532000e7dde5af1f58fefa3d0191daff52cdeac28b45bb747e4367492078bc", size = 601305, upload-time = "2026-12-15T18:23:33.574Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8b/fd/021e833022b3557297331be823f134da34300ae3fdce9c86a8d860642dd0/posthog-8.17.4-py3-none-any.whl", hash = "sha256:13ae939404c57cb42fa394f81df17cb36817246ec5a85fb3605975903074f28c", size = 683972, upload-time = "2026-12-15T08:30:03.833Z" },
+    { url = "https://files.pythonhosted.org/packages/32/b7/dec50e35fe0afdd18407feefabeef9089fb7f430ad0e2055f72eee32f9e1/posthog-8.17.5-py3-none-any.whl", hash = "sha256:2db8f594f30845b1fd371eb09bf1bb1db5b79a2387fdc5470b58465e363f0ba2", size = 684147, upload-time = "2026-12-15T18:23:31.825Z" },
 ]
 
 [[package]]
