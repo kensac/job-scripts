@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "a4ca58dd45354af4683e2dec52d5f8596b7dfcbc",
-      "branch": "merge-queue/batch-456",
-      "commits": {
-        "2579": "e51f075306272586dc8cb2bc9c461a99e8b509c5"
-      },
-      "created_at": "2026-12-18T09:11:37+00:00",
-      "head": "e51f075306272586dc8cb2bc9c461a99e8b509c5",
-      "id": 456,
-      "prs": [
-        2579
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "5a6ac076d6b1cef4",
-  "dashboard_times_digest": "a291280db53c9561",
-  "dashboard_written_at": "2026-12-18T09:11:37+00:00",
-  "entries": {
-    "2579": {
-      "batch_limit": null,
-      "comment_id": 7835910137,
-      "enqueued_at": "2026-12-18T09:11:37+00:00",
-      "head": "ae9cbeadbf6f92c77d25916ecd50b8c882e80797",
-      "own_checks_superseded": true,
-      "pr": 2579,
-      "priority": 0,
-      "status_digest": "2d8a8ba53cd78066"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "b7617294e83c3b0a",
+  "dashboard_times_digest": "b5ebede221e66910",
+  "dashboard_written_at": "2026-12-18T09:14:17+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2318,13 +2292,20 @@
       "queued_at": "2026-12-18T08:11:52+00:00",
       "tested_since": "2026-12-18T08:11:52+00:00",
       "title": "Update dependency urllib3 to v2.8.1"
+    },
+    {
+      "at": "2026-12-18T09:14:17+00:00",
+      "author": "renovate-hetzner",
+      "batch": 456,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2579,
+      "queued_at": "2026-12-18T09:11:37+00:00",
+      "tested_since": "2026-12-18T09:11:37+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
-    {
-      "head": "f8fc510218dba7f1224cd44dbbbbc8158f8bc095",
-      "pr": 2378
-    },
     {
       "head": "4c618fc4bc0820a2ff557df856f82fe2401f5e3d",
       "pr": 2379
@@ -2720,6 +2701,10 @@
     {
       "head": "395f52e6e0ef92b06dd21645aece71b86cb6268d",
       "pr": 2577
+    },
+    {
+      "head": "ae9cbeadbf6f92c77d25916ecd50b8c882e80797",
+      "pr": 2579
     }
   ],
   "next_batch": 457,
