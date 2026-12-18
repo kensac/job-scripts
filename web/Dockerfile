@@ -5,7 +5,7 @@
 # It holds no accounts and no credential: at run time it needs only
 # JOBTRACKER_API_URL (where the API answers, from this container) and
 # JOBTRACKER_PUBLIC_URL (the instance's own URL, base path included).
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
+FROM node:26-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS build
 # The client's own install first: npm links a `file:` dependency without
 # installing what it depends on (the Makefile's api-client target says why).
 WORKDIR /repo/packages/api-client
@@ -34,7 +34,7 @@ ENV WEB_BASE_PATH=${WEB_BASE_PATH} \
     NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+FROM node:26-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b
 WORKDIR /web
 # The base path the build compiled in, for the health check's URL.
 ARG WEB_BASE_PATH=""
