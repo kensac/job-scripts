@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "df1a8ceb702e237c17a7bca2ee86ea589f394a5b",
-      "branch": "merge-queue/batch-465",
-      "commits": {
-        "2596": "7dd4eec08077663b98822d8f62bdeda0793540f7"
-      },
-      "created_at": "2026-12-18T22:10:10+00:00",
-      "head": "7dd4eec08077663b98822d8f62bdeda0793540f7",
-      "id": 465,
-      "prs": [
-        2596
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "e894057de6766e98",
-  "dashboard_times_digest": "0281da903337e833",
-  "dashboard_written_at": "2026-12-18T22:15:26+00:00",
-  "entries": {
-    "2596": {
-      "batch_limit": null,
-      "comment_id": 7854729462,
-      "enqueued_at": "2026-12-18T22:10:10+00:00",
-      "head": "d0192160978ab8fe21ffa968f773f3c7072c7cb5",
-      "own_checks_superseded": true,
-      "pr": 2596,
-      "priority": 0,
-      "status_digest": "ba1775046a93e9fc"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "5af824a5363f0056",
+  "dashboard_times_digest": "fe61f28750ee906f",
+  "dashboard_written_at": "2026-12-18T22:16:39+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2417,6 +2391,15 @@
       "queued_at": "2026-12-18T21:12:16+00:00",
       "tested_since": "2026-12-18T21:12:16+00:00",
       "title": "Update dependency boto3 to v1.45.1"
+    },
+    {
+      "at": "2026-12-18T22:16:39+00:00",
+      "author": "renovate-hetzner",
+      "kind": "evicted",
+      "pr": 2596,
+      "queued_at": "2026-12-18T22:10:10+00:00",
+      "reason": "its batch failed and it failed again when tested on its own",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
