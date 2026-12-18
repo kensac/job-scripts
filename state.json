@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "f58af0c9d2789d51f8558993b6f10ed4d237e242",
-      "branch": "merge-queue/batch-459",
-      "commits": {
-        "2555": "bf860e3bf4f235454481b8882e6388e554e356e2"
-      },
-      "created_at": "2026-12-18T12:17:01+00:00",
-      "head": "bf860e3bf4f235454481b8882e6388e554e356e2",
-      "id": 459,
-      "prs": [
-        2555
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "2a9b64a2160c4f58",
-  "dashboard_times_digest": "41f1899102b36f6c",
-  "dashboard_written_at": "2026-12-18T12:17:01+00:00",
-  "entries": {
-    "2555": {
-      "batch_limit": null,
-      "comment_id": 7840107063,
-      "enqueued_at": "2026-12-18T12:17:01+00:00",
-      "head": "4287925008ee98c87b05fde9a099357b3d649f83",
-      "own_checks_superseded": true,
-      "pr": 2555,
-      "priority": 0,
-      "status_digest": "86561cecfb47ff35"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "806bd76f19e0b3bd",
+  "dashboard_times_digest": "1d0d38c8bfeffbd3",
+  "dashboard_written_at": "2026-12-18T12:19:51+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2351,13 +2325,20 @@
       "queued_at": "2026-12-18T12:14:15+00:00",
       "tested_since": "2026-12-18T12:14:15+00:00",
       "title": "Update dependency vite to v8.4.4"
+    },
+    {
+      "at": "2026-12-18T12:19:51+00:00",
+      "author": "renovate-hetzner",
+      "batch": 459,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2555,
+      "queued_at": "2026-12-18T12:17:01+00:00",
+      "tested_since": "2026-12-18T12:17:01+00:00",
+      "title": "Update Node.js to v26"
     }
   ],
   "landed": [
-    {
-      "head": "f061843f2b0c230a314dbb4d5675d06b49dda868",
-      "pr": 2383
-    },
     {
       "head": "ba656946dad41c15a5ef7820feb6153dcc49d8e8",
       "pr": 2386
@@ -2753,6 +2734,10 @@
     {
       "head": "e6776807cd22162c83f8e73c0fa44fa20d999d0e",
       "pr": 2583
+    },
+    {
+      "head": "4287925008ee98c87b05fde9a099357b3d649f83",
+      "pr": 2555
     }
   ],
   "next_batch": 460,
