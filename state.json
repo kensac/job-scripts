@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "ddd43bb8534aac50ad49d558c1ad180677f352be",
-      "branch": "merge-queue/batch-454",
-      "commits": {
-        "2575": "7eb92f47aaa68fa304c8e384a78c079ebaf8b4f8"
-      },
-      "created_at": "2026-12-18T07:11:09+00:00",
-      "head": "7eb92f47aaa68fa304c8e384a78c079ebaf8b4f8",
-      "id": 454,
-      "prs": [
-        2575
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "cb3c616321888e21",
-  "dashboard_times_digest": "ef6a26ee914630e0",
-  "dashboard_written_at": "2026-12-18T07:11:09+00:00",
-  "entries": {
-    "2575": {
-      "batch_limit": null,
-      "comment_id": 7833204553,
-      "enqueued_at": "2026-12-18T07:11:09+00:00",
-      "head": "8327ce8a5ab42cd3e535b9855fb77b673698d9ef",
-      "own_checks_superseded": true,
-      "pr": 2575,
-      "priority": 0,
-      "status_digest": "7c1e5b60161e8b58"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "ca9972812be46315",
+  "dashboard_times_digest": "2c79a9c60a8eb1c2",
+  "dashboard_written_at": "2026-12-18T07:13:59+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2296,13 +2270,20 @@
       "queued_at": "2026-12-17T23:10:21+00:00",
       "tested_since": "2026-12-17T23:10:21+00:00",
       "title": "Update dependency openai to v3.69.1"
+    },
+    {
+      "at": "2026-12-18T07:13:59+00:00",
+      "author": "renovate-hetzner",
+      "batch": 454,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2575,
+      "queued_at": "2026-12-18T07:11:09+00:00",
+      "tested_since": "2026-12-18T07:11:09+00:00",
+      "title": "Update dependency lucide-react to v1.92.0"
     }
   ],
   "landed": [
-    {
-      "head": "6bb4d3ac912b9446a7ef658327573a25beffcbed",
-      "pr": 2375
-    },
     {
       "head": "1836f9b651bd9399f149e80889d65e41bbf66fb3",
       "pr": 2377
@@ -2698,6 +2679,10 @@
     {
       "head": "6736106317eefdfee5493cb3b1aa7ae4911648e3",
       "pr": 2573
+    },
+    {
+      "head": "8327ce8a5ab42cd3e535b9855fb77b673698d9ef",
+      "pr": 2575
     }
   ],
   "next_batch": 455,
