@@ -145,16 +145,16 @@ wheels = [
 
 [[package]]
 name = "boto3"
-version = "1.45.1"
+version = "1.45.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "botocore" },
     { name = "jmespath" },
     { name = "s3transfer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/86/3a/01236650b243af864290ae8091ed45e2642929c65cfc67575f0032fa9070/boto3-1.45.1.tar.gz", hash = "sha256:ce56e9005d56212cfc99b19a19c762d4bf21cf2a282db3a9762d10acf3e2ea2c", size = 114002, upload-time = "2026-12-15T20:28:43.639Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b3/59/4fd6660e916a53fa75371ec34cb45f5f7b5f527cbbc8ca345f21aa04a7c9/boto3-1.45.2.tar.gz", hash = "sha256:a9d1eca32d65f654be98d89f4713c402ae663dd0687b229e4ac98b0de9ce1106", size = 113998, upload-time = "2026-12-16T20:28:07.14Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/57/4f/08ea355686fc41c6ddda144a28d85162403f546360c5aa1db8e0941fa41e/boto3-1.45.1-py3-none-any.whl", hash = "sha256:d8fbe5594a579a03c796b0639ee73186c625c7ed631b157294fce5aa7c1d5bc7", size = 140974, upload-time = "2026-12-15T20:28:42.123Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/8c/7038b8b7f940d4bdf9789a3059667f6681a011390546909814c72ec21468/boto3-1.45.2-py3-none-any.whl", hash = "sha256:d657bb4ad994863fe4887b0be689d1c68f269d8c5794a5c18dca8994eca1b350", size = 140978, upload-time = "2026-12-16T20:28:05.577Z" },
 ]
 
 [[package]]
@@ -776,7 +776,7 @@ requires-dist = [
     { name = "argon2-cffi", specifier = "==25.1.0" },
     { name = "attrs", specifier = "==26.1.0" },
     { name = "beautifulsoup4", specifier = "==4.15.0" },
-    { name = "boto3", specifier = "==1.45.1" },
+    { name = "boto3", specifier = "==1.45.2" },
     { name = "certifi", specifier = "==2026.11.20" },
     { name = "charset-normalizer", specifier = "==3.5.3" },
     { name = "colorlog", specifier = "==6.12.0" },
@@ -803,7 +803,7 @@ requires-dist = [
     { name = "opentelemetry-sdk", specifier = "==1.46.1" },
     { name = "outcome", specifier = "==1.3.0.post0" },
     { name = "pgvector", specifier = "==0.5.1" },
-    { name = "posthog", specifier = "==8.17.7" },
+    { name = "posthog", specifier = "==8.17.8" },
     { name = "prometheus-client", specifier = "==0.27.0" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.10" },
     { name = "psycopg-pool", specifier = "==3.3.4" },
@@ -1266,7 +1266,7 @@ wheels = [
 
 [[package]]
 name = "posthog"
-version = "8.17.7"
+version = "8.17.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "distro" },
@@ -1274,9 +1274,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d3/3f/b921b7b168eecf1bfcb374975b67c87204c299c48777db032d993ac82203/posthog-8.17.7.tar.gz", hash = "sha256:9d7af7e46dd0f73c934d28c0d4f3055c3609a7a77f171ef63596cd90b2b79d58", size = 602624, upload-time = "2026-12-16T06:01:20.237Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/51/3f/d19a6a7e8f928a9cd482fd93d7b7b28f10b8a350f0689521aa0d7bac2102/posthog-8.17.8.tar.gz", hash = "sha256:f378c68ef1139f61c61c60ae41de97a87f99f80db6c100cca3aa387f98cee151", size = 602695, upload-time = "2026-12-16T20:01:59.548Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e3/6e/dd163c044b1b03d7d9b7d00c259e23ba78b63721f0da0d82a86b40d4d19f/posthog-8.17.7-py3-none-any.whl", hash = "sha256:fc47354be976a15981b4bca7e0e4bdaa21f72057368d098ba96c6e19ae093c91", size = 685433, upload-time = "2026-12-16T06:01:17.754Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/1a/f41f01102ff035269aa1ef04b8da0f2c2f834ba015da37c6c026255742f3/posthog-8.17.8-py3-none-any.whl", hash = "sha256:c85ed882c8f5cdd8c5b976f2155ffe633db9ede011ec63115988e0983782f394", size = 685480, upload-time = "2026-12-16T20:01:57.24Z" },
 ]
 
 [[package]]
