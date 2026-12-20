@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "7cb8623442ce690721d94937f289dbf1c02f8e8a",
-      "branch": "merge-queue/batch-483",
-      "commits": {
-        "2628": "5de7f791f7fd54d4a66e40cb358d5d198845866f"
-      },
-      "created_at": "2026-12-20T18:36:38+00:00",
-      "head": "5de7f791f7fd54d4a66e40cb358d5d198845866f",
-      "id": 483,
-      "prs": [
-        2628
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "208545c0f8d0ac22",
-  "dashboard_times_digest": "97a49a4d4e56e3b2",
-  "dashboard_written_at": "2026-12-20T18:36:38+00:00",
-  "entries": {
-    "2628": {
-      "batch_limit": null,
-      "comment_id": 7886437456,
-      "enqueued_at": "2026-12-20T18:36:38+00:00",
-      "head": "a9975f061210652cf54dcb41618b42e1d765e70b",
-      "own_checks_superseded": true,
-      "pr": 2628,
-      "priority": 0,
-      "status_digest": "92a7318f0acb16a7"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "fab9eb764cfd015c",
+  "dashboard_times_digest": "5c294546d2b08f83",
+  "dashboard_written_at": "2026-12-20T18:38:46+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2620,13 +2594,20 @@
       "queued_at": "2026-12-20T18:06:15+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Pin nginx Docker tag to 5616878"
+    },
+    {
+      "at": "2026-12-20T18:38:46+00:00",
+      "author": "renovate-hetzner",
+      "batch": 483,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2628,
+      "queued_at": "2026-12-20T18:36:38+00:00",
+      "tested_since": "2026-12-20T18:36:38+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
-    {
-      "head": "6016b06fd2d665730fb407dbb86ed35c0d4d1295",
-      "pr": 2428
-    },
     {
       "head": "312ec895dd874d28ac4230f704158f7251b5508d",
       "pr": 2432
@@ -3022,6 +3003,10 @@
     {
       "head": "859f231397db83ec16e68045fa27ed958c6828a9",
       "pr": 2626
+    },
+    {
+      "head": "a9975f061210652cf54dcb41618b42e1d765e70b",
+      "pr": 2628
     }
   ],
   "next_batch": 484,
