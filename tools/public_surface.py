@@ -20,7 +20,7 @@ someone remembers to list it. This one is closed by default.
     interfaces = ["api.routers.mail", "tasks.mail"]
 
 `public` names modules exactly: a public subpackage opens its `__init__`, not
-its members. `ignore_imports` and `unmatched_ignore_imports_alerting` work as
+its members. `ignored_imports` and `unmatched_ignored_imports_alerting` work as
 in import-linter's built-in contracts.
 """
 
@@ -110,8 +110,8 @@ class PublicSurfaceContract(Contract):
     package = fields.StringField()
     public = fields.ListField(subfield=fields.StringField(), default=[])
     interfaces = fields.ListField(subfield=fields.StringField(), default=[])
-    ignore_imports = fields.SetField(subfield=fields.ImportExpressionField(), required=False)
-    unmatched_ignore_imports_alerting = fields.EnumField(AlertLevel, default=AlertLevel.ERROR)
+    ignored_imports = fields.SetField(subfield=fields.ImportExpressionField(), required=False)
+    unmatched_ignored_imports_alerting = fields.EnumField(AlertLevel, default=AlertLevel.ERROR)
 
     def validate(self) -> None:
         # import-linter replaces each field on the instance with its parsed
@@ -134,8 +134,8 @@ class PublicSurfaceContract(Contract):
             raise ValueError(f"{self.name}: {self.surface.package} is a module, not a package")
         removal = contract_utils.remove_ignored_imports_and_report(
             graph=graph,
-            ignore_imports=self.ignore_imports,  # type: ignore[arg-type]
-            unmatched_alerting=self.unmatched_ignore_imports_alerting,  # type: ignore[arg-type]
+            ignored_imports=self.ignored_imports,  # type: ignore[arg-type]
+            unmatched_alerting=self.unmatched_ignored_imports_alerting,  # type: ignore[arg-type]
         )
         violations = self.surface.violations(graph)
         return ContractCheck(

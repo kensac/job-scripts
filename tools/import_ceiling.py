@@ -1,7 +1,7 @@
 """An import-linter contract that holds the ignored imports to a ceiling.
 
 The layer contracts in pyproject.toml list today's violations in
-`ignore_imports` so the check passes while they are removed
+`ignored_imports` so the check passes while they are removed
 (docs/agents/layers.md, "Open violations"). import-linter already fails on an
 ignore that matches no import, so a removed import takes its line with it.
 This contract closes the other direction: the number of ignores in the named
@@ -44,7 +44,7 @@ class IgnoreCeilingContract(Contract):
             raise InvalidContractOptions({"contracts": f"no contract named {', '.join(missing)}"})
         types: list[str] = list(self.types)  # type: ignore[arg-type]
         named += [n for n, c in declared.items() if c["type"] in types and n not in named]
-        counts = {name: len(declared[name].get("ignore_imports", [])) for name in named}
+        counts = {name: len(declared[name].get("ignored_imports", [])) for name in named}
         total = sum(counts.values())
         ceiling: int = self.ceiling  # type: ignore[assignment]
         return ContractCheck(

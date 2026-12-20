@@ -391,7 +391,7 @@ fresh copy:
   imports nothing from the worker. The worker imports the registry
   (`tasks.registry`: the handler table, `DERIVATIONS` and each parent kind's
   chunks-finished follow-up) and the runtime, and nothing else from `tasks`
-  (the `ignore_imports` in `pyproject.toml`).
+  (the `ignored_imports` in `pyproject.toml`).
 - **Person-state writes**: `api/board/person_state.py`. HTTP adapters may
   authorize and shape a command, but the status/date rules, history and board
   event publication have one service owner.

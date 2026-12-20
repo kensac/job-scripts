@@ -269,7 +269,7 @@ the contract with it. When the check fails, use what the public modules
 offer, or make the decision visible in review: add the module to `public`
 because outside code needs it, or the importer to `interfaces` because it
 serves this package. Bringing another package under the rule is one more
-contract, added once its imports already keep it. Its `ignore_imports` count
+contract, added once its imports already keep it. Its `ignored_imports` count
 toward `import ignores only shrink` without being named there.
 
 ## Deferred imports
@@ -296,7 +296,7 @@ src tests` lists every one kept.
 
 ## Open violations
 
-Today's exceptions are the `ignore_imports` lines in `pyproject.toml`, tagged
+Today's exceptions are the `ignored_imports` lines in `pyproject.toml`, tagged
 with the fix that removes them. import-linter fails on an ignore that matches
 no import, and the `import ignores only shrink` contract fails until its
 `ceiling` equals the number left, so a fix deletes its lines and lowers the

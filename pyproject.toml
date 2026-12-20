@@ -16,7 +16,7 @@ dependencies = [
     "curl_cffi==0.17.1",
     "cryptography==51.0.1",
     "distro==1.9.0",
-    "fastapi==0.168.1",
+    "fastapi==0.168.2",
     "ftfy==6.3.1",
     "h11==0.16.0",
     "httpcore==1.0.9",
@@ -36,7 +36,7 @@ dependencies = [
     "outcome==1.3.0.post0",
     "pgvector==0.5.1",
     "prometheus-client==0.27.0",
-    "posthog==8.17.10",
+    "posthog==8.17.11",
     "psycopg-pool==3.3.4",
     "psycopg[binary]==3.3.10",
     "pydantic==2.14.4",
@@ -58,7 +58,7 @@ dependencies = [
     "uvicorn==0.58.0",
     "websocket-client==1.9.2",
     "wsproto==1.3.2",
-    "pypdf==7.4.0",
+    "pypdf==7.4.1",
     "boto3==1.45.2",
     "scikit-learn==1.10.0",
     "numpy==2.5.5",
@@ -66,7 +66,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "import-linter==2.17",
+    "import-linter==2.18",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
@@ -139,7 +139,7 @@ quote-style = "double"
 # The layering, enforced. docs/agents/layers.md is the design these contracts
 # encode: read it before adding a module or an import that crosses a package.
 #
-# An `ignore_imports` line is an import that breaks the design today, named
+# An `ignored_imports` line is an import that breaks the design today, named
 # so it can be removed rather than tolerated. import-linter fails on an
 # ignore that no longer matches any import, so the change that removes the
 # import must delete its line, and `import ignores only shrink` (below) fails
@@ -187,7 +187,7 @@ name = "the services do not reach into the handlers"
 type = "forbidden"
 source_modules = ["api"]
 forbidden_modules = ["tasks"]
-ignore_imports = [
+ignored_imports = [
     "api.worker -> tasks.registry",
     "api.worker -> tasks.runtime",
     "api.worker_lifecycle.claims -> tasks.registry",
