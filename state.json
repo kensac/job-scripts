@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "7cb8623442ce690721d94937f289dbf1c02f8e8a",
-      "branch": "merge-queue/batch-481",
-      "commits": {
-        "2628": "39a405cd7ef0ed60733a92525b8a54dbd2e9131d"
-      },
-      "created_at": "2026-12-20T12:10:18+00:00",
-      "head": "39a405cd7ef0ed60733a92525b8a54dbd2e9131d",
-      "id": 481,
-      "prs": [
-        2628
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "032e55c1ba1c1db2",
-  "dashboard_times_digest": "29e67cf8511e74ae",
-  "dashboard_written_at": "2026-12-20T12:10:18+00:00",
-  "entries": {
-    "2628": {
-      "batch_limit": null,
-      "comment_id": 7886437456,
-      "enqueued_at": "2026-12-20T12:10:18+00:00",
-      "head": "bc1a433fbfaffdd79af5e61db8d8276086c69c60",
-      "own_checks_superseded": true,
-      "pr": 2628,
-      "priority": 0,
-      "status_digest": "a92c9a3ff6f06190"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "fa76c48110bfbe89",
+  "dashboard_times_digest": "1c2523695e5b244c",
+  "dashboard_written_at": "2026-12-20T12:12:31+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2602,6 +2576,15 @@
       "queued_at": "2026-12-20T11:13:54+00:00",
       "tested_since": "2026-12-20T11:13:54+00:00",
       "title": "Update opentelemetry (python)"
+    },
+    {
+      "at": "2026-12-20T12:12:31+00:00",
+      "author": "renovate-hetzner",
+      "kind": "evicted",
+      "pr": 2628,
+      "queued_at": "2026-12-20T12:10:18+00:00",
+      "reason": "its batch failed and it failed again when tested on its own",
+      "title": "Update dependency import-linter to v2.18"
     }
   ],
   "landed": [
