@@ -1,8 +1,8 @@
 {
   "batches": [],
-  "dashboard_digest": "b60285448104aeee",
-  "dashboard_times_digest": "d1eb8b20743a525d",
-  "dashboard_written_at": "2026-12-20T17:12:09+00:00",
+  "dashboard_digest": "9cec26a8d0d45b21",
+  "dashboard_times_digest": "70899be64ac30728",
+  "dashboard_written_at": "2026-12-20T18:06:15+00:00",
   "entries": {},
   "history": [
     {
@@ -2585,6 +2585,15 @@
       "queued_at": "2026-12-20T12:10:18+00:00",
       "reason": "its batch failed and it failed again when tested on its own",
       "title": "Update dependency import-linter to v2.18"
+    },
+    {
+      "at": "2026-12-20T18:06:15+00:00",
+      "author": "renovate-hetzner",
+      "kind": "evicted",
+      "pr": 2553,
+      "queued_at": "2026-12-20T18:06:15+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Pin nginx Docker tag to 5616878"
     }
   ],
   "landed": [
@@ -2989,6 +2998,6 @@
       "pr": 2626
     }
   ],
-  "next_batch": 482,
+  "next_batch": 483,
   "version": 1
 }
