@@ -89,7 +89,7 @@ def test_its_own_members_and_its_interfaces_may_import_anything_in_it():
 def test_an_ignored_import_is_not_a_violation_and_is_counted():
     graph = _graph("app.billing -> app.shop.ledger")
 
-    check = _contract(ignore_imports=["app.billing -> app.shop.ledger"]).check(graph, False)
+    check = _contract(ignored_imports=["app.billing -> app.shop.ledger"]).check(graph, False)
 
     assert check.kept
     assert check.ignored_import_count == 1
@@ -134,7 +134,7 @@ def test_the_ignore_ceiling_counts_every_public_surface_without_naming_it(tmp_pa
 name = "shop is entered through its public modules"
 type = "public_surface"
 package = "app.shop"
-ignore_imports = ["app.billing -> app.shop.ledger"]
+ignored_imports = ["app.billing -> app.shop.ledger"]
 """
     )
     monkeypatch.chdir(Path(tmp_path))

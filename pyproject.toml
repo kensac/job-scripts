@@ -139,7 +139,7 @@ quote-style = "double"
 # The layering, enforced. docs/agents/layers.md is the design these contracts
 # encode: read it before adding a module or an import that crosses a package.
 #
-# An `ignore_imports` line is an import that breaks the design today, named
+# An `ignored_imports` line is an import that breaks the design today, named
 # so it can be removed rather than tolerated. import-linter fails on an
 # ignore that no longer matches any import, so the change that removes the
 # import must delete its line, and `import ignores only shrink` (below) fails
@@ -187,7 +187,7 @@ name = "the services do not reach into the handlers"
 type = "forbidden"
 source_modules = ["api"]
 forbidden_modules = ["tasks"]
-ignore_imports = [
+ignored_imports = [
     "api.worker -> tasks.registry",
     "api.worker -> tasks.runtime",
     "api.worker_lifecycle.claims -> tasks.registry",
