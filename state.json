@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "20489cb46edf60a76bf84b7fd33a3f249c0e7617",
-      "branch": "merge-queue/batch-493",
-      "commits": {
-        "2649": "3be27a629b856bcd6f56c28e088491ad3bfd1eda"
-      },
-      "created_at": "2026-12-21T18:11:54+00:00",
-      "head": "3be27a629b856bcd6f56c28e088491ad3bfd1eda",
-      "id": 493,
-      "prs": [
-        2649
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "b9bd86b1344404a1",
-  "dashboard_times_digest": "6d258eefb0e814e9",
-  "dashboard_written_at": "2026-12-21T18:11:54+00:00",
-  "entries": {
-    "2649": {
-      "batch_limit": null,
-      "comment_id": 7921964591,
-      "enqueued_at": "2026-12-21T18:11:54+00:00",
-      "head": "74f3b92117902a733414e39b3b2d90657fdeebdb",
-      "own_checks_superseded": true,
-      "pr": 2649,
-      "priority": 0,
-      "status_digest": "e7a5ff042d90cd57"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "4624f6b580fe9296",
+  "dashboard_times_digest": "b5414fd5eed8327c",
+  "dashboard_written_at": "2026-12-21T18:14:53+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2730,13 +2704,20 @@
       "queued_at": "2026-12-21T16:15:10+00:00",
       "tested_since": "2026-12-21T16:15:10+00:00",
       "title": "Update non-major dependencies"
+    },
+    {
+      "at": "2026-12-21T18:14:53+00:00",
+      "author": "renovate-hetzner",
+      "batch": 493,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2649,
+      "queued_at": "2026-12-21T18:11:54+00:00",
+      "tested_since": "2026-12-21T18:11:54+00:00",
+      "title": "Update dependency openai to v3.74.0"
     }
   ],
   "landed": [
-    {
-      "head": "73412828eb081efc99ee0f103b3b5ab6c1bcca84",
-      "pr": 2452
-    },
     {
       "head": "4d64229ce302c082c4fa989121cb94b496b32539",
       "pr": 2437
@@ -3132,6 +3113,10 @@
     {
       "head": "b2efa7a85e52b062ded19233a92e2e1b45676f8d",
       "pr": 2647
+    },
+    {
+      "head": "74f3b92117902a733414e39b3b2d90657fdeebdb",
+      "pr": 2649
     }
   ],
   "next_batch": 494,
