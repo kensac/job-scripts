@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "ec1f578f5fa2d7a5f573804141193dd7386730bb",
-      "branch": "merge-queue/batch-490",
-      "commits": {
-        "2643": "431057c49dfbc6dd14eac2c8cbe6ee63624b25b9"
-      },
-      "created_at": "2026-12-21T07:11:51+00:00",
-      "head": "431057c49dfbc6dd14eac2c8cbe6ee63624b25b9",
-      "id": 490,
-      "prs": [
-        2643
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6c4be36eb74d0947",
-  "dashboard_times_digest": "414c50c9b3ee8c3c",
-  "dashboard_written_at": "2026-12-21T07:11:51+00:00",
-  "entries": {
-    "2643": {
-      "batch_limit": null,
-      "comment_id": 7904613876,
-      "enqueued_at": "2026-12-21T07:11:51+00:00",
-      "head": "efedd6ddbfa67bec83d20371acbb5e6899a0de93",
-      "own_checks_superseded": true,
-      "pr": 2643,
-      "priority": 0,
-      "status_digest": "4ac98b93f904b213"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "24b223f829e24911",
+  "dashboard_times_digest": "73852fdc8010e0ee",
+  "dashboard_written_at": "2026-12-21T07:14:31+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2697,13 +2671,20 @@
       "queued_at": "2026-12-21T04:10:06+00:00",
       "tested_since": "2026-12-21T04:10:06+00:00",
       "title": "Update dependency openai to v3.73.0"
+    },
+    {
+      "at": "2026-12-21T07:14:31+00:00",
+      "author": "renovate-hetzner",
+      "batch": 490,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2643,
+      "queued_at": "2026-12-21T07:11:51+00:00",
+      "tested_since": "2026-12-21T07:11:51+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
-    {
-      "head": "16001feabf46d53fa05bd85f0c9473bb282a81db",
-      "pr": 2445
-    },
     {
       "head": "53230d1b4b2128b5ee11201804189f9e7a293020",
       "pr": 2447
@@ -3099,6 +3080,10 @@
     {
       "head": "2a1e6587b525406bb400e07c280785b4a260b34c",
       "pr": 2641
+    },
+    {
+      "head": "efedd6ddbfa67bec83d20371acbb5e6899a0de93",
+      "pr": 2643
     }
   ],
   "next_batch": 491,
