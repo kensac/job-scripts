@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "610e492b2fb9d936c5e1c40f41d82d5c09c4dd6a",
-      "branch": "merge-queue/batch-488",
-      "commits": {
-        "2639": "51be85e3ef2eeca6ba3a6e892fae93de10c4cedd"
-      },
-      "created_at": "2026-12-21T00:16:19+00:00",
-      "head": "51be85e3ef2eeca6ba3a6e892fae93de10c4cedd",
-      "id": 488,
-      "prs": [
-        2639
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "4a9ecd15f7c0a2c2",
-  "dashboard_times_digest": "ab36759683faf778",
-  "dashboard_written_at": "2026-12-21T00:16:19+00:00",
-  "entries": {
-    "2639": {
-      "batch_limit": null,
-      "comment_id": 7897422205,
-      "enqueued_at": "2026-12-21T00:16:19+00:00",
-      "head": "0b54259688074030a4cc697eb3282090dc23f9c0",
-      "own_checks_superseded": true,
-      "pr": 2639,
-      "priority": 0,
-      "status_digest": "c71e02c8358c35d9"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "1fd7ed01fd5c7a83",
+  "dashboard_times_digest": "a513f4d71face979",
+  "dashboard_written_at": "2026-12-21T00:19:08+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2675,13 +2649,20 @@
       "queued_at": "2026-12-20T22:32:49+00:00",
       "tested_since": "2026-12-20T22:32:49+00:00",
       "title": "Update dependency fastapi to v0.168.3"
+    },
+    {
+      "at": "2026-12-21T00:19:08+00:00",
+      "author": "renovate-hetzner",
+      "batch": 488,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2639,
+      "queued_at": "2026-12-21T00:16:19+00:00",
+      "tested_since": "2026-12-21T00:16:19+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
-    {
-      "head": "eb8b70a261af9d0f538782a0480726392711d2f2",
-      "pr": 2434
-    },
     {
       "head": "45fffc811377f6e5d3a5b058ce41c1c0e22eec83",
       "pr": 2441
@@ -3077,6 +3058,10 @@
     {
       "head": "53b6673558a30a9c4fd958416a92e38c85ea420e",
       "pr": 2637
+    },
+    {
+      "head": "0b54259688074030a4cc697eb3282090dc23f9c0",
+      "pr": 2639
     }
   ],
   "next_batch": 489,
