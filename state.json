@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "97f8bcb77f7fb84fbbeb51c96a4cf673a4f00c6e",
-      "branch": "merge-queue/batch-504",
-      "commits": {
-        "2671": "429d63e28c5ee09db442ae243b94d662a0feb970"
-      },
-      "created_at": "2026-12-22T18:13:36+00:00",
-      "head": "429d63e28c5ee09db442ae243b94d662a0feb970",
-      "id": 504,
-      "prs": [
-        2671
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "d56956283ca633bc",
-  "dashboard_times_digest": "a4e9e3aa7f567b13",
-  "dashboard_written_at": "2026-12-22T18:13:36+00:00",
-  "entries": {
-    "2671": {
-      "batch_limit": null,
-      "comment_id": 7962295135,
-      "enqueued_at": "2026-12-22T18:13:36+00:00",
-      "head": "1252b35229b292aa39ee37c51c5e0fd4bf5ac482",
-      "own_checks_superseded": true,
-      "pr": 2671,
-      "priority": 0,
-      "status_digest": "3afb5f4f5b3a8e11"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "13b6d2f402dbb967",
+  "dashboard_times_digest": "92d6f2859f97a99a",
+  "dashboard_written_at": "2026-12-22T18:16:39+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2851,13 +2825,20 @@
       "queued_at": "2026-12-22T12:14:26+00:00",
       "tested_since": "2026-12-22T12:14:26+00:00",
       "title": "Update python:3.15-slim Docker digest to 614f360"
+    },
+    {
+      "at": "2026-12-22T18:16:39+00:00",
+      "author": "renovate-hetzner",
+      "batch": 504,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2671,
+      "queued_at": "2026-12-22T18:13:36+00:00",
+      "tested_since": "2026-12-22T18:13:36+00:00",
+      "title": "Update dependency soupsieve to v4.1.6"
     }
   ],
   "landed": [
-    {
-      "head": "4976df9c0c5b81d9bcc0c58067663ac9d83558c9",
-      "pr": 2468
-    },
     {
       "head": "5ea9294952275105c20926fbf168bdf5f54ac3aa",
       "pr": 2444
@@ -3253,6 +3234,10 @@
     {
       "head": "9b890063a41c734295ec629f39ce69ac087ec35d",
       "pr": 2669
+    },
+    {
+      "head": "1252b35229b292aa39ee37c51c5e0fd4bf5ac482",
+      "pr": 2671
     }
   ],
   "next_batch": 505,
