@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "c574a9b1e5f5c26b51743081c98a6cddcc9cc855",
-      "branch": "merge-queue/batch-502",
-      "commits": {
-        "2667": "092f7123e7587581a7c491390dd60ada0b796b06"
-      },
-      "created_at": "2026-12-22T10:13:23+00:00",
-      "head": "092f7123e7587581a7c491390dd60ada0b796b06",
-      "id": 502,
-      "prs": [
-        2667
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "b230b714f2c04d65",
-  "dashboard_times_digest": "f0d537e135369347",
-  "dashboard_written_at": "2026-12-22T10:13:23+00:00",
-  "entries": {
-    "2667": {
-      "batch_limit": null,
-      "comment_id": 7946742914,
-      "enqueued_at": "2026-12-22T10:13:23+00:00",
-      "head": "f3b2e24f002bd86be69519ab2485074761aa53ea",
-      "own_checks_superseded": true,
-      "pr": 2667,
-      "priority": 0,
-      "status_digest": "364fe95968ac3258"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "5aa5fe5826093b09",
+  "dashboard_times_digest": "61366d49eb3e4be0",
+  "dashboard_written_at": "2026-12-22T10:15:51+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2829,13 +2803,20 @@
       "queued_at": "2026-12-22T09:13:04+00:00",
       "tested_since": "2026-12-22T09:13:04+00:00",
       "title": "Update Node.js to a74d637"
+    },
+    {
+      "at": "2026-12-22T10:15:51+00:00",
+      "author": "renovate-hetzner",
+      "batch": 502,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2667,
+      "queued_at": "2026-12-22T10:13:23+00:00",
+      "tested_since": "2026-12-22T10:13:23+00:00",
+      "title": "Update dependency pypdf to v7.4.2"
     }
   ],
   "landed": [
-    {
-      "head": "8a2e58a13268623ae09097aa755262671082a216",
-      "pr": 2457
-    },
     {
       "head": "351c4d53ac0456477baa0677d847cc2488439348",
       "pr": 2438
@@ -3231,6 +3212,10 @@
     {
       "head": "4d483c739c8492f9eec95120df66bc83ce055c62",
       "pr": 2665
+    },
+    {
+      "head": "f3b2e24f002bd86be69519ab2485074761aa53ea",
+      "pr": 2667
     }
   ],
   "next_batch": 503,
