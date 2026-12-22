@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "092f7123e7587581a7c491390dd60ada0b796b06",
-      "branch": "merge-queue/batch-503",
-      "commits": {
-        "2669": "97f8bcb77f7fb84fbbeb51c96a4cf673a4f00c6e"
-      },
-      "created_at": "2026-12-22T12:14:26+00:00",
-      "head": "97f8bcb77f7fb84fbbeb51c96a4cf673a4f00c6e",
-      "id": 503,
-      "prs": [
-        2669
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "9b4c2f59c81a7514",
-  "dashboard_times_digest": "bba3084c9e878c93",
-  "dashboard_written_at": "2026-12-22T12:14:26+00:00",
-  "entries": {
-    "2669": {
-      "batch_limit": null,
-      "comment_id": 7950439045,
-      "enqueued_at": "2026-12-22T12:14:26+00:00",
-      "head": "9b890063a41c734295ec629f39ce69ac087ec35d",
-      "own_checks_superseded": true,
-      "pr": 2669,
-      "priority": 0,
-      "status_digest": "538a31eb05da632c"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "1981e1ff50b51790",
+  "dashboard_times_digest": "990c09d7cf7619d6",
+  "dashboard_written_at": "2026-12-22T12:16:57+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2840,13 +2814,20 @@
       "queued_at": "2026-12-22T10:13:23+00:00",
       "tested_since": "2026-12-22T10:13:23+00:00",
       "title": "Update dependency pypdf to v7.4.2"
+    },
+    {
+      "at": "2026-12-22T12:16:57+00:00",
+      "author": "renovate-hetzner",
+      "batch": 503,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2669,
+      "queued_at": "2026-12-22T12:14:26+00:00",
+      "tested_since": "2026-12-22T12:14:26+00:00",
+      "title": "Update python:3.15-slim Docker digest to 614f360"
     }
   ],
   "landed": [
-    {
-      "head": "351c4d53ac0456477baa0677d847cc2488439348",
-      "pr": 2438
-    },
     {
       "head": "4976df9c0c5b81d9bcc0c58067663ac9d83558c9",
       "pr": 2468
@@ -3242,6 +3223,10 @@
     {
       "head": "f3b2e24f002bd86be69519ab2485074761aa53ea",
       "pr": 2667
+    },
+    {
+      "head": "9b890063a41c734295ec629f39ce69ac087ec35d",
+      "pr": 2669
     }
   ],
   "next_batch": 504,
