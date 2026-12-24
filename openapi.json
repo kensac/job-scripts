@@ -10807,6 +10807,156 @@
         }
       }
     },
+    "/v1/user/apply/fills/{fill_id}/attempted": {
+      "post": {
+        "summary": "Fill Attempted",
+        "description": "The person clicked submit and the site has not confirmed it yet.\nEvery field's final value goes on the ledger and the bank learns what\nthey asked to remember; the board does not change until /submitted.",
+        "operationId": "fill_attempted_v1_user_apply_fills__fill_id__attempted_post",
+        "parameters": [
+          {
+            "name": "fill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Fill Id"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmittedBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/user/apply/fills/{fill_id}/submitted": {
       "post": {
         "summary": "Fill Submitted",
@@ -14128,7 +14278,7 @@
     "/v1/user/apply/report": {
       "get": {
         "summary": "Report",
-        "description": "How the ladder is doing on this person's submitted forms: fields by\nrung, how many the person changed, and the labels most often left\nblank or corrected. The blank list is the backlog: each label on it\nis a rule to add or a fact the profile is missing.",
+        "description": "How the ladder is doing on the forms this person submitted or\nclicked submit on: fields by rung, how many the person changed, and the\nlabels most often left blank or corrected. The blank list is the\nbacklog: each label on it is a rule to add or a fact the profile is\nmissing. A form the site never confirmed counts here, since what the\nperson typed on it is as much their answer (submissions.observe), but\nnot in forms_submitted.",
         "operationId": "report_v1_user_apply_report_get",
         "parameters": [
           {

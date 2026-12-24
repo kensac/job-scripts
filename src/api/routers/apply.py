@@ -20,6 +20,7 @@ from api.apply.resolver import resolve
 from api.auth import require_user
 from api.board.person_state import touchable_job_ids, write_board_row
 from api.identity import AuthedUser
+from api.models import Ok
 from api.problem import refuse
 from api.routers.apply_routes import (
     background,
@@ -146,6 +147,21 @@ def _put_on_board(user_id: int, job_id: int) -> bool:
     return True
 
 
+def _finals(body: SubmittedBody) -> dict[str, submissions.Final]:
+    return {f.key: submissions.Final(f.final, f.remember) for f in body.fields}
+
+
+@router.post("/user/apply/fills/{fill_id}/attempted")
+def fill_attempted(
+    fill_id: int, body: SubmittedBody, user: AuthedUser = Depends(require_user)
+) -> Ok:
+    """The person clicked submit and the site has not confirmed it yet.
+    Every field's final value goes on the ledger and the bank learns what
+    they asked to remember; the board does not change until /submitted."""
+    submissions.observe(user.id, fill_id, _finals(body))
+    return Ok()
+
+
 @router.post("/user/apply/fills/{fill_id}/submitted")
 def fill_submitted(
     fill_id: int, body: SubmittedBody, user: AuthedUser = Depends(require_user)
@@ -156,7 +172,7 @@ def fill_submitted(
     submission = submissions.submit(
         user.id,
         fill_id,
-        {f.key: submissions.Final(f.final, f.remember) for f in body.fields},
+        _finals(body),
         put_on_board=lambda job_id: _put_on_board(user.id, job_id),
     )
     if not submission.recorded:

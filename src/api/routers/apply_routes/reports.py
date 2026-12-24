@@ -96,15 +96,19 @@ def list_fills(limit: int = 50, user: AuthedUser = Depends(require_user)) -> Fil
 
 @router.get("/user/apply/report")
 def report(user: AuthedUser = Depends(require_user)) -> ApplyReport:
-    """How the ladder is doing on this person's submitted forms: fields by
-    rung, how many the person changed, and the labels most often left
-    blank or corrected. The blank list is the backlog: each label on it
-    is a rule to add or a fact the profile is missing."""
+    """How the ladder is doing on the forms this person submitted or
+    clicked submit on: fields by rung, how many the person changed, and the
+    labels most often left blank or corrected. The blank list is the
+    backlog: each label on it is a rule to add or a fact the profile is
+    missing. A form the site never confirmed counts here, since what the
+    person typed on it is as much their answer (submissions.observe), but
+    not in forms_submitted."""
     rows = db.query(
         """
         SELECT e.value AS entry
         FROM application_fills f, jsonb_array_elements(f.fields) e
-        WHERE f.user_id = %s AND f.submitted_at IS NOT NULL
+        WHERE f.user_id = %s
+          AND (f.submitted_at IS NOT NULL OR jsonb_path_exists(f.fields, '$[*].final'))
         """,
         (user.id,),
     )

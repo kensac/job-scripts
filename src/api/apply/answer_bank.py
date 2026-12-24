@@ -1,7 +1,8 @@
 """Every write to `application_answer_bank`, the answers a person keeps for
 any form: one keyed by the normalized label it answered (`rules.normalize`),
 remembered when they ask on submit, counted each time a fill reuses it
-unchanged, and edited or deleted from their list.
+unchanged, and edited or deleted from their list. Also the read that hands
+them to the model beside a form (`earlier_answers`).
 """
 
 from __future__ import annotations
@@ -9,10 +10,34 @@ from __future__ import annotations
 from typing import Any
 
 from api import db
-from api.apply.rules import normalize
+from api.apply.rules import normalize, posting_specific
 
 # What a remembered answer shows, read by the list and returned by an edit.
 COLUMNS = "id, label, kind, value, times_used, last_used_at, updated_at"
+
+
+# The most recently kept answers a model sees beside a form. The owner's bank
+# held 76 on 2026-12-24, about 2,000 tokens; the cap bounds a bank that grows.
+PROMPT_ANSWERS = 300
+
+
+def earlier_answers(user_id: int) -> list[dict[str, str]]:
+    """The person's kept answers as question and answer, the most recently
+    kept first. A label is matched to the bank only word for word, so these
+    are what lets the model answer "When can you start a new role?" the way
+    the person answered "If you receive an offer, when could you start?"."""
+    rows = db.query(
+        "SELECT label, value FROM application_answer_bank "
+        "WHERE user_id = %s AND value <> '' ORDER BY updated_at DESC, id DESC LIMIT %s",
+        (user_id, PROMPT_ANSWERS),
+    )
+    # Kept before the bank refused them, an answer about one posting is not
+    # an answer for another.
+    return [
+        {"question": r["label"], "answer": r["value"]}
+        for r in rows
+        if not posting_specific(r["label"])
+    ]
 
 
 def remember(user_id: int, label: str, kind: str, value: str) -> None:

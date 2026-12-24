@@ -33,3 +33,28 @@ test("a submit made without Autofill sends the page the form was opened from", a
   assert.deepEqual(calls.map((c) => c.path), ["user/apply/resolve", "user/apply/fills/7/submitted"]);
   assert.deepEqual(calls[0]?.body, { url: form, opened_from: posting, fields: [] });
 });
+
+// The bank learns from the click: 67 of the owner's filled forms (2026-11-01
+// to 12-24) never showed a confirmation the extension recognised, and what
+// was typed on them was lost. The board still waits for the confirmation.
+test("clicking submit sends the answers before the site confirms", async () => {
+  const form = "https://jobs.ashbyhq.com/acme/1/application";
+  const calls: { path: string; body: unknown }[] = [];
+  const request = async ({ path, body }: { path: string; body: unknown }) => {
+    calls.push({ path, body });
+    return { ok: true, json: {} };
+  };
+  const store = new SubmissionStore(memory(), request, async () => "https://tracker.test");
+  const sender = { tab: { id: 1 }, frameId: 0, url: form };
+  const fields = [{ key: "start", final: "Within two weeks", remember: true }];
+
+  const armed = await store.handle({ action: "arm", fillId: 7, url: form, openedFrom: null, title: "Apply", fields }, sender);
+
+  assert.equal(armed.state.status, "watching");
+  assert.deepEqual(calls, [{ path: "user/apply/fills/7/attempted", body: { fields } }]);
+
+  // A form submitted without Autofill has no fill and nothing to send.
+  calls.length = 0;
+  await store.handle({ action: "arm", fillId: null, url: form, openedFrom: null, title: "Apply", fields: [] }, { ...sender, frameId: 1 });
+  assert.deepEqual(calls, []);
+});

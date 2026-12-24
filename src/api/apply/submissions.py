@@ -2,6 +2,14 @@
 compare with what the person finally sent, the answers it keeps or reuses
 from the bank, and the application it records.
 
+The answers are read twice. When the person clicks submit, `observe` puts
+what the form held on the fill and the bank learns from it; when the site
+confirms, `submit` does it again and records the application. The bank
+cannot wait for the confirmation: the extension recognises a site's
+"thanks for applying" page by its wording, and 67 of the owner's filled
+forms from 2026-11-01 to 12-24 never reached it, so everything typed on them
+was lost (7 of those were marked submitted on the board by hand).
+
 A submit that arrives on an open fill with no fields belongs to the newest
 earlier open fill with fields on the same url, the one holding what was
 filled. The extension opens such an empty fill when it mistakes a form
@@ -125,11 +133,16 @@ def changed(entry: dict[str, Any], names: dict[int, str]) -> bool | None:
 
 
 def _record_fields(
-    user_id: int, filled: list[dict[str, Any]], finals: Mapping[str, Final]
+    user_id: int,
+    filled: list[dict[str, Any]],
+    finals: Mapping[str, Final],
+    *,
+    count_uses: bool,
 ) -> list[dict[str, Any]]:
     """Each filled field beside the value finally sent, keeping in the bank
-    what the person asked to remember and counting a bank answer sent
-    unchanged as used."""
+    what the person asked to remember. With `count_uses`, a bank answer sent
+    unchanged is counted as used: a submit counts it, a click that the site
+    may yet refuse does not."""
     names = resume_names(user_id, filled)
     fields = []
     for read in filled:
@@ -147,9 +160,39 @@ def _record_fields(
             and not posting_specific(entry["label"])
         ):
             answer_bank.remember(user_id, entry["label"], entry["kind"], final)
-        elif entry["rung"] == "bank" and not entry["changed"]:
+        elif count_uses and entry["rung"] == "bank" and not entry["changed"]:
             answer_bank.record_use(user_id, entry["label"])
     return fields
+
+
+def _lock_target(user_id: int, fill_id: int) -> dict[str, Any]:
+    """The fill a submit of `fill_id` records on, locked. A 404 when the
+    fill is not theirs. An empty fill left by a form the extension lost
+    track of records onto the earlier fill that holds the fields."""
+    fill = db.query_one(_LOCK_FILL, (fill_id, user_id))
+    if not fill:
+        raise refuse(404, "NOT_FOUND", "unknown fill")
+    target_id = target(user_id, fill)
+    if target_id != fill["id"]:
+        fill = db.query_one(_LOCK_FILL, (target_id, user_id))
+        assert fill is not None
+    return fill
+
+
+def observe(user_id: int, fill_id: int, finals: Mapping[str, Final]) -> None:
+    """The person clicked submit on fill `fill_id`: put what the form held
+    on each field and let the bank learn from it, before the site has
+    confirmed anything. Nothing is marked submitted. A fill already
+    submitted is left as it is. A 404 when the fill is not theirs."""
+    with db.transaction():
+        fill = _lock_target(user_id, fill_id)
+        if fill["submitted_at"] is not None or not fill["fields"]:
+            return
+        fields = _record_fields(user_id, fill["fields"], finals, count_uses=False)
+        db.execute(
+            "UPDATE application_fills SET fields = %s WHERE id = %s",
+            (db.jsonb(fields), fill["id"]),
+        )
 
 
 def _record_application(
@@ -192,22 +235,14 @@ def submit(
     posting is not one they may touch, and the application is then recorded
     from the form url. The caller publishes the board row after."""
     with db.transaction():
-        fill = db.query_one(_LOCK_FILL, (fill_id, user_id))
-        if not fill:
-            raise refuse(404, "NOT_FOUND", "unknown fill")
-        # An empty fill left by a form the extension lost track of submits
-        # onto the earlier fill that holds the fields.
-        fill_id = target(user_id, fill)
-        if fill_id != fill["id"]:
-            fill = db.query_one(_LOCK_FILL, (fill_id, user_id))
-            assert fill is not None
+        fill = _lock_target(user_id, fill_id)
         if fill["submitted_at"] is not None:
             return Submission(fill["job_id"], None, fill["fields"], recorded=False)
-        fields = _record_fields(user_id, fill["fields"], finals)
+        fields = _record_fields(user_id, fill["fields"], finals, count_uses=True)
         submitted = db.query_one(
             "UPDATE application_fills SET fields = %s, submitted_at = now() WHERE id = %s "
             "RETURNING submitted_at",
-            (db.jsonb(fields), fill_id),
+            (db.jsonb(fields), fill["id"]),
         )
         assert submitted is not None
         board_job_id = _record_application(user_id, fill, submitted["submitted_at"], put_on_board)

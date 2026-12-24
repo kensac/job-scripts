@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field
 from api import db, model_calls, model_choice
 from api.ai import access as ai_access
 from api.ai import live_calls
+from api.apply import answer_bank, fill_answers, posting_context
 from api.apply import drafting as drafts
-from api.apply import fill_answers, posting_context
 from api.apply.fields import ApplicationOptions
 from api.apply.options import pick_option, pick_options
 from api.apply.profile import Profile, load_profile
@@ -90,6 +90,19 @@ LONG_FIELDS = "\n\nA long field is a question answered in prose, under these rul
 MULTI_CHOICE = (
     " A multiselect field's answer names every chosen option, each exactly as "
     "written, joined by ' | '."
+)
+
+
+# Heads the person's kept answers in the input. They go there rather than in
+# the instructions because they change with every submit, and the
+# instructions are the cached prefix.
+EARLIER_ANSWERS = (
+    "Answers the person gave on earlier forms. A field that asks what one of "
+    "these asked, in any wording, takes the same answer; for a field with "
+    "options, the option that means it. They are the person's own, so they "
+    "outrank an inference from the resume. A question about this posting "
+    "alone (which office or team, pay for this role) is not answered from "
+    "them.\n"
 )
 
 
@@ -200,6 +213,8 @@ async def _build_suggest_prompt(
                 }
             )
         )
+    if earlier := answer_bank.earlier_answers(user_id):
+        parts.append(EARLIER_ANSWERS + json.dumps(earlier, indent=1))
     # The whole profile, beside the candidate section in the instructions:
     # a choice field (an EEO question, a postal code) is answered from facts
     # the candidate section leaves out.
