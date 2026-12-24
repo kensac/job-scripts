@@ -36,6 +36,13 @@ export class SubmissionStore {
       if (state && message.fillId && state.fillId === message.fillId && state.status === "recorded") return { ok: true, state };
       state = { url: message.url, openedFrom: message.openedFrom || null, title: message.title, fillId: message.fillId, fields: message.fields || [], status: "watching", startedAt: Date.now(), instance: await this.current() };
       await save();
+      // The answer bank learns from the click, not from the confirmation: a
+      // site whose "thanks for applying" page goes unrecognised, or a person
+      // who moves on before it shows, would otherwise teach it nothing. The
+      // board waits for the confirmation; a lost request costs only this.
+      if (state.fillId && state.fields.length) {
+        this.request({ path: `user/apply/fills/${state.fillId}/attempted`, method: "POST", body: { fields: state.fields } }, state.instance).catch(() => {});
+      }
       return { ok: true, state };
     }
     if (!state || state.fillId !== message.fillId) return { ok: false, error: "No matching submission attempt" };

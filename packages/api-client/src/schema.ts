@@ -1313,6 +1313,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/user/apply/fills/{fill_id}/attempted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill Attempted
+         * @description The person clicked submit and the site has not confirmed it yet.
+         *     Every field's final value goes on the ledger and the bank learns what
+         *     they asked to remember; the board does not change until /submitted.
+         */
+        post: operations["fill_attempted_v1_user_apply_fills__fill_id__attempted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/user/apply/fills/{fill_id}/submitted": {
         parameters: {
             query?: never;
@@ -1696,10 +1718,13 @@ export interface paths {
         };
         /**
          * Report
-         * @description How the ladder is doing on this person's submitted forms: fields by
-         *     rung, how many the person changed, and the labels most often left
-         *     blank or corrected. The blank list is the backlog: each label on it
-         *     is a rule to add or a fact the profile is missing.
+         * @description How the ladder is doing on the forms this person submitted or
+         *     clicked submit on: fields by rung, how many the person changed, and the
+         *     labels most often left blank or corrected. The blank list is the
+         *     backlog: each label on it is a rule to add or a fact the profile is
+         *     missing. A form the site never confirmed counts here, since what the
+         *     person typed on it is as much their answer (submissions.observe), but
+         *     not in forms_submitted.
          */
         get: operations["report_v1_user_apply_report_get"];
         put?: never;
@@ -22897,6 +22922,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedForm"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fill_attempted_v1_user_apply_fills__fill_id__attempted_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                fill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmittedBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Bad Request */

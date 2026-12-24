@@ -19,8 +19,9 @@ const arm = { action: 'arm', url: sender.url, title: 'Example job', fillId: 12, 
 
 test('redirect and worker restart retain the attempt without recording it early', async () => {
   const saved = storage();
+  // The click sends the answers at once; recording the submit waits.
   let calls = 0;
-  const request = async () => { calls++; return { ok: true, json: { job_id: 20 } }; };
+  const request = async ({ path }) => { if (path.endsWith('/submitted')) calls++; return { ok: true, json: { job_id: 20 } }; };
   await new Store(saved, request, here).handle(arm, sender);
   const resumed = new Store(saved, request, here);
   const redirect = { ...sender, url: 'https://job-boards.greenhouse.io/example/confirmation' };
@@ -66,10 +67,10 @@ test('an attempt is recorded with the instance it was armed under, not the one c
   const saved = storage();
   let connected = INSTANCE;
   const sent = [];
-  const store = new Store(saved, async (request, instance) => { sent.push(instance); return { ok: true, json: { job_id: 20 } }; }, async () => connected);
+  const store = new Store(saved, async (request, instance) => { sent.push([request.path, instance]); return { ok: true, json: { job_id: 20 } }; }, async () => connected);
   await store.handle(arm, sender);
   connected = 'https://other-tracker.example';
   const receipt = await store.handle({ action: 'confirm', fillId: 12 }, sender);
   assert.equal(receipt.state.status, 'recorded');
-  assert.deepEqual(sent, [INSTANCE]);
+  assert.deepEqual(sent, [['user/apply/fills/12/attempted', INSTANCE], ['user/apply/fills/12/submitted', INSTANCE]]);
 });
