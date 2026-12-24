@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "4a9aa4445c6e9e40646d01601c4c04faffa4f6a5",
-      "branch": "merge-queue/batch-508",
-      "commits": {
-        "2679": "3d1bae768d708d70adfe8c8342fa3d3b1d397fff"
-      },
-      "created_at": "2026-12-24T10:21:24+00:00",
-      "head": "3d1bae768d708d70adfe8c8342fa3d3b1d397fff",
-      "id": 508,
-      "prs": [
-        2679
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "dadad9ca9940da91",
-  "dashboard_times_digest": "93df4018bffd8f94",
-  "dashboard_written_at": "2026-12-24T10:21:24+00:00",
-  "entries": {
-    "2679": {
-      "batch_limit": null,
-      "comment_id": 8029576803,
-      "enqueued_at": "2026-12-24T10:21:24+00:00",
-      "head": "303a35d4af8ecbc0a43fa9bfbb057cbd147916f8",
-      "own_checks_superseded": true,
-      "pr": 2679,
-      "priority": 0,
-      "status_digest": "f13994b84b17460b"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "d86062f1bf2fff8c",
+  "dashboard_times_digest": "b64a4fe0c866eaf1",
+  "dashboard_written_at": "2026-12-24T10:24:07+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2895,13 +2869,20 @@
       "queued_at": "2026-12-24T09:14:55+00:00",
       "tested_since": "2026-12-24T09:14:55+00:00",
       "title": "Update dependency vite to v8.4.5"
+    },
+    {
+      "at": "2026-12-24T10:24:07+00:00",
+      "author": "kensac",
+      "batch": 508,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2679,
+      "queued_at": "2026-12-24T10:21:24+00:00",
+      "tested_since": "2026-12-24T10:21:24+00:00",
+      "title": "Learn answers on the submit click; show the model kept answers"
     }
   ],
   "landed": [
-    {
-      "head": "a5b6587d024bd85e53e27c4a1f5ea853800aa2cc",
-      "pr": 2456
-    },
     {
       "head": "07885792ba37d751fec9a0392cfe43c3e5540b90",
       "pr": 2472
@@ -3297,6 +3278,10 @@
     {
       "head": "95ccebfc4e7ed70677d621c0f2273a6797762c78",
       "pr": 2677
+    },
+    {
+      "head": "303a35d4af8ecbc0a43fa9bfbb057cbd147916f8",
+      "pr": 2679
     }
   ],
   "next_batch": 509,
