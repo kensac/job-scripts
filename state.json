@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "e48cc2aaa764597d7fc86085b2bb8f7c44925cb9",
-      "branch": "merge-queue/batch-506",
-      "commits": {
-        "2675": "5f72b8e7bb61dbe3a4976dcf94db6c7a37e72572"
-      },
-      "created_at": "2026-12-24T03:14:37+00:00",
-      "head": "5f72b8e7bb61dbe3a4976dcf94db6c7a37e72572",
-      "id": 506,
-      "prs": [
-        2675
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6f557e275621fb4d",
-  "dashboard_times_digest": "d87f72b99b48b48e",
-  "dashboard_written_at": "2026-12-24T03:14:37+00:00",
-  "entries": {
-    "2675": {
-      "batch_limit": null,
-      "comment_id": 8018753353,
-      "enqueued_at": "2026-12-24T03:14:37+00:00",
-      "head": "0614206ea80f9bc6bda122d2c69514cb58e3160a",
-      "own_checks_superseded": true,
-      "pr": 2675,
-      "priority": 0,
-      "status_digest": "db8ddeaf28b0ce19"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "28fbe0204910d3af",
+  "dashboard_times_digest": "c1372f42227f0d75",
+  "dashboard_written_at": "2026-12-24T03:16:51+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2873,13 +2847,20 @@
       "queued_at": "2026-12-24T03:10:07+00:00",
       "tested_since": "2026-12-24T03:10:07+00:00",
       "title": "Update dependency posthog-node to v6.13.2"
+    },
+    {
+      "at": "2026-12-24T03:16:51+00:00",
+      "author": "renovate-hetzner",
+      "batch": 506,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2675,
+      "queued_at": "2026-12-24T03:14:37+00:00",
+      "tested_since": "2026-12-24T03:14:37+00:00",
+      "title": "Update dependency posthog-js to v1.467.3"
     }
   ],
   "landed": [
-    {
-      "head": "db21a15fa90deee388a3ac058280513b3943001e",
-      "pr": 2460
-    },
     {
       "head": "27ab3c5578e58da8c13f4bd115aec1466e307c21",
       "pr": 2473
@@ -3275,6 +3256,10 @@
     {
       "head": "39fe031a369e203077b978afea6c1186796d1eeb",
       "pr": 2673
+    },
+    {
+      "head": "0614206ea80f9bc6bda122d2c69514cb58e3160a",
+      "pr": 2675
     }
   ],
   "next_batch": 507,
