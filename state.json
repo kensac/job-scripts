@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "10159827b173eed5846b33bda79fb9f8ed231478",
-      "branch": "merge-queue/batch-513",
-      "commits": {
-        "2689": "1c273621cd9fc7d61f1cd195b89f106960e3ec4c"
-      },
-      "created_at": "2026-12-25T07:09:45+00:00",
-      "head": "1c273621cd9fc7d61f1cd195b89f106960e3ec4c",
-      "id": 513,
-      "prs": [
-        2689
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6ea044c19337a6e3",
-  "dashboard_times_digest": "d162df2060fbaf53",
-  "dashboard_written_at": "2026-12-25T07:09:45+00:00",
-  "entries": {
-    "2689": {
-      "batch_limit": null,
-      "comment_id": 8059309169,
-      "enqueued_at": "2026-12-25T07:09:45+00:00",
-      "head": "fd7ef4d50c1c1b56a64554d070bd5788a90861ab",
-      "own_checks_superseded": true,
-      "pr": 2689,
-      "priority": 0,
-      "status_digest": "127777938458a867"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "509c58ec0ac479b9",
+  "dashboard_times_digest": "3195a5e073a0ee5b",
+  "dashboard_written_at": "2026-12-25T07:12:00+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2950,13 +2924,20 @@
       "queued_at": "2026-12-24T21:14:05+00:00",
       "tested_since": "2026-12-24T21:14:05+00:00",
       "title": "Update dependency boto3 to v1.45.6"
+    },
+    {
+      "at": "2026-12-25T07:12:00+00:00",
+      "author": "renovate-hetzner",
+      "batch": 513,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2689,
+      "queued_at": "2026-12-25T07:09:45+00:00",
+      "tested_since": "2026-12-25T07:09:45+00:00",
+      "title": "Update dependency lucide-react to v1.95.0"
     }
   ],
   "landed": [
-    {
-      "head": "d92d62adcf6ecf0f016f2cf1b56c9892148a9319",
-      "pr": 2485
-    },
     {
       "head": "4b30a7b3f8e46f4ec323e929b542c54f81f2b724",
       "pr": 2487
@@ -3352,6 +3333,10 @@
     {
       "head": "07eb9924e2a6e2ee48c2b19c95b12df64f1a3816",
       "pr": 2687
+    },
+    {
+      "head": "fd7ef4d50c1c1b56a64554d070bd5788a90861ab",
+      "pr": 2689
     }
   ],
   "next_batch": 514,
