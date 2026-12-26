@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "507e34d3d1f05e1143e6554c25c890698a382dee",
-      "branch": "merge-queue/batch-525",
-      "commits": {
-        "2713": "83f03970499bfe80b6666477bd13ef62fcbbb91d"
-      },
-      "created_at": "2026-12-26T15:14:22+00:00",
-      "head": "83f03970499bfe80b6666477bd13ef62fcbbb91d",
-      "id": 525,
-      "prs": [
-        2713
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "dd376d09c8d4cea4",
-  "dashboard_times_digest": "93918967289ec19b",
-  "dashboard_written_at": "2026-12-26T15:14:22+00:00",
-  "entries": {
-    "2713": {
-      "batch_limit": null,
-      "comment_id": 8096296620,
-      "enqueued_at": "2026-12-26T15:14:22+00:00",
-      "head": "56907e60c232100087ba48034a64d17d93ea0750",
-      "own_checks_superseded": true,
-      "pr": 2713,
-      "priority": 0,
-      "status_digest": "8c85fadeab80861c"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "36e8cc57e235e6e0",
+  "dashboard_times_digest": "58f25dbebd28aaf9",
+  "dashboard_written_at": "2026-12-26T15:16:58+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -3082,13 +3056,20 @@
       "queued_at": "2026-12-26T14:10:36+00:00",
       "tested_since": "2026-12-26T14:10:36+00:00",
       "title": "Update dependency psycopg to v3.3.11"
+    },
+    {
+      "at": "2026-12-26T15:16:58+00:00",
+      "author": "renovate-hetzner",
+      "batch": 525,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2713,
+      "queued_at": "2026-12-26T15:14:22+00:00",
+      "tested_since": "2026-12-26T15:14:22+00:00",
+      "title": "Update python:3.15-slim Docker digest to 0f67aa5"
     }
   ],
   "landed": [
-    {
-      "head": "f0315fe299339de1d0e1ef9d687f55dfc762690e",
-      "pr": 2510
-    },
     {
       "head": "5010416a0a7d025a75ce68a136885d73871b3a43",
       "pr": 2513
@@ -3484,6 +3465,10 @@
     {
       "head": "19f7636a47c751a17c54bc2ba61d49bd2db3393a",
       "pr": 2711
+    },
+    {
+      "head": "56907e60c232100087ba48034a64d17d93ea0750",
+      "pr": 2713
     }
   ],
   "next_batch": 526,
