@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "eebc410cedbc872bd4890e5521610cb2213a560b",
-      "branch": "merge-queue/batch-522",
-      "commits": {
-        "2707": "e1ee1ea810c0a1018a457cd194f63cbe5ee86320"
-      },
-      "created_at": "2026-12-26T07:18:13+00:00",
-      "head": "e1ee1ea810c0a1018a457cd194f63cbe5ee86320",
-      "id": 522,
-      "prs": [
-        2707
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "4c6dd6bf9f6e4b10",
-  "dashboard_times_digest": "329e5fe58910fd09",
-  "dashboard_written_at": "2026-12-26T07:18:13+00:00",
-  "entries": {
-    "2707": {
-      "batch_limit": null,
-      "comment_id": 8087445506,
-      "enqueued_at": "2026-12-26T07:18:13+00:00",
-      "head": "8a3f6f6c17f198db1a8351fa09ebaaae0572c8fb",
-      "own_checks_superseded": true,
-      "pr": 2707,
-      "priority": 0,
-      "status_digest": "b605b12712300388"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "090dabf312991b4f",
+  "dashboard_times_digest": "9f10f73b403822da",
+  "dashboard_written_at": "2026-12-26T07:20:52+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -3049,13 +3023,20 @@
       "queued_at": "2026-12-26T04:13:31+00:00",
       "tested_since": "2026-12-26T04:13:31+00:00",
       "title": "Update non-major dependencies"
+    },
+    {
+      "at": "2026-12-26T07:20:52+00:00",
+      "author": "renovate-hetzner",
+      "batch": 522,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2707,
+      "queued_at": "2026-12-26T07:18:13+00:00",
+      "tested_since": "2026-12-26T07:18:13+00:00",
+      "title": "Update dependency lucide-react to v1.96.0"
     }
   ],
   "landed": [
-    {
-      "head": "9642507970aea71cb02d4fdef977c4c5b24971e5",
-      "pr": 2504
-    },
     {
       "head": "0663282cfc3e0582caade74eb18b61d6aa53e9d5",
       "pr": 2506
@@ -3451,6 +3432,10 @@
     {
       "head": "cdf6ed5f4fdce8781557e505362a174798eb1078",
       "pr": 2705
+    },
+    {
+      "head": "8a3f6f6c17f198db1a8351fa09ebaaae0572c8fb",
+      "pr": 2707
     }
   ],
   "next_batch": 523,
