@@ -222,7 +222,7 @@ export function createAdapter(context) {
       if (school && !school.value) await pickFromList(school, row.school, { strict: true });
       const degree = entry.querySelector('input[id*="education_history-degree"], select[id*="education_history-degree"]');
       if (degree && row.degree) {
-        if (degree.tagName === "SELECT") chooseSelect(degree, [row.degree]);
+        if (degree.tagName === "SELECT") chooseSelect(degree, alternatives(row.degree));
         else if (isAuto(degree)) await pickFromList(degree, row.degree);
         else setNative(degree, firstAlt(row.degree));
       }
