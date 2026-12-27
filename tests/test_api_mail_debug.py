@@ -25,8 +25,9 @@ def _msg(uid: int, mid: str, **kw) -> int:
     row = db.query_one(
         """
         INSERT INTO email_messages (user_id, provider_message_id, source, from_email,
-                                    subject, sent_at, body_text, prefilter_hit)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+                                    subject, sent_at, body_text, prefilter_hit,
+                                    prefilter_reason)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
         """,
         (
             uid,
@@ -37,6 +38,7 @@ def _msg(uid: int, mid: str, **kw) -> int:
             kw.get("sent_at", datetime.datetime.now(datetime.UTC)),
             kw.get("body", "Thanks for applying."),
             kw.get("prefilter_hit", True),
+            kw.get("prefilter_reason"),
         ),
     )
     assert row is not None
@@ -58,14 +60,14 @@ def test_requires_admin(client, user_headers):
 
 def test_lists_with_the_current_verdict(client, admin_headers):
     uid = user_id_for_subject("test-admin")
-    mid = _msg(uid, "<dbg1@x>")
+    mid = _msg(uid, "<dbg1@x>", prefilter_reason="ats_domain:greenhouse.io")
     mail_log.execute(
         "INSERT INTO email_events (message_id, kind) VALUES (%s, %s)", (mid, "rejection")
     )
     body = client.get("/v1/admin/mail", headers=admin_headers).json()
     row = next(r for r in body["rows"] if r["id"] == mid)
     assert row["kind"] == "rejection"
-    assert row["prefilter_reason"] is None or isinstance(row["prefilter_reason"], str)
+    assert row["prefilter_reason"] == "ats_domain:greenhouse.io"
 
 
 def test_only_the_newest_classification_shows(client, admin_headers):

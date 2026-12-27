@@ -203,6 +203,8 @@ def test_nul_bytes_are_stripped_from_every_text_field(tmp_path):
     p = tmp_path / "nul.mbox"
     p.write_text(text)
     msg = next(iter(read_mbox(p)))
+    assert msg.subject == "Yourapplication"
+    assert msg.body_text == "Thanks for applying."
     for value in (
         msg.provider_message_id,
         msg.subject,
