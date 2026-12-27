@@ -69,6 +69,37 @@ def test_a_more_specific_profile_value_beats_a_vaguer_banked_one(client, user_he
     assert got["city"] == ("bank", "Hoboken")
 
 
+def test_a_text_box_takes_a_draft_and_a_banked_answer_whole(client, user_headers):
+    """Only a profile value lists alternatives: a "|" the person wrote is text."""
+    client.put("/v1/user/profile", json=ada_profile(), headers=user_headers)
+    uid = user_id_for_subject("test-user")
+    job_id = insert_job("src-bar", "https://jobs.ashbyhq.com/acme/bar")
+    draft = "Lead engineer | 2022 to 2024\nBuilt the engine."
+    db.execute(
+        "INSERT INTO application_answers (user_id, job_id, key, question, draft) "
+        "VALUES (%s, %s, 'work', 'Describe a recent project', %s)",
+        (uid, job_id, draft),
+    )
+    _bank(uid, "Favorite tools", "Python | Go")
+    got = client.post(
+        "/v1/user/apply/resolve",
+        json={
+            "url": "https://jobs.ashbyhq.com/acme/bar/application",
+            "fields": [
+                {"key": "work", "label": "Describe a recent project", "kind": "long"},
+                {"key": "tools", "label": "Favorite tools"},
+                {"key": "agree", "label": "Consent", "fact": "consent"},
+            ],
+        },
+        headers=user_headers,
+    ).json()["fields"]
+    assert {f["key"]: (f["rung"], f["value"]) for f in got} == {
+        "work": ("draft", draft),
+        "tools": ("bank", "Python | Go"),
+        "agree": ("profile", "Yes"),
+    }
+
+
 def test_a_label_with_no_words_is_neither_kept_nor_answered_from_the_bank(client, user_headers):
     """`normalize` keeps a-z and 0-9, so "氏名" and "住所" are both the empty
     label: one kept answer would replace the other and fill both fields."""

@@ -87,9 +87,11 @@ def resolve(user_id: int, job_id: int | None, fields: list[Field_]) -> list[Reso
             rung, value = "draft", drafts_by_question[normalized_label]
         hint = None
         if value is not None and form_field.kind not in _CHOICE_KINDS:
-            # Alternatives are for choosing among options; a text box takes
-            # the first.
-            value = value.split("|")[0].strip()
+            # A profile value may list alternatives, and a text box takes the
+            # first. A draft or a banked answer is the person's own text, so a
+            # "|" in it is part of the answer.
+            if rung == "profile":
+                value = value.split("|")[0].strip()
         elif value is not None and form_field.options:
             picked = pick_option(value, form_field.options)
             if picked is None:
