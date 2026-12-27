@@ -187,7 +187,9 @@ def _list_source_ledgers() -> SourceLedgers:
             SELECT source, COUNT(*) AS subscribers FROM user_source_set GROUP BY source
         ),
         bundles AS (
-            SELECT m AS source, array_agg(g.name ORDER BY g.name) AS groups
+            -- DISTINCT, as the names shape and GET /sources read it: a bundle
+            -- naming a source twice is one bundle on its row.
+            SELECT m AS source, array_agg(DISTINCT g.name ORDER BY g.name) AS groups
             FROM source_groups g, unnest(g.members) AS m GROUP BY m
         )
         -- title_pattern is not here: it is a 584-byte regex repeated on

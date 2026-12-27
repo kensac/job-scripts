@@ -51,7 +51,9 @@ _OLD_LEDGER = """
         SELECT source, COUNT(*) AS subscribers FROM user_sources GROUP BY source
     ),
     bundles AS (
-        SELECT m AS source, array_agg(g.name ORDER BY g.name) AS groups
+        -- DISTINCT is not as it stood: the old query listed a bundle twice on
+        -- a source the bundle named twice, which the other two never did.
+        SELECT m AS source, array_agg(DISTINCT g.name ORDER BY g.name) AS groups
         FROM source_groups g, unnest(g.members) AS m GROUP BY m
     ),
     last_ingest AS (
@@ -181,6 +183,7 @@ def test_admin_ledger_answers_as_before(client, admin_headers):
     assert by_name["a_both"]["jobs"] == 3
 
     got = client.get("/v1/admin/sources", headers=admin_headers).json()["sources"]
+    assert next(g["groups"] for g in got if g["name"] == "f_dup") == ["twice"]
     # The in-flight task is read by a query this change did not touch.
     tasks = {g["name"]: g["task"] for g in got}
     want = [
