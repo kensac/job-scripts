@@ -19,6 +19,65 @@ concurrency:
 # Pull requests run without production credentials. Forks receive only a
 # read-only workflow token; neither collection nor test lanes may read secrets.
 jobs:
+  # Which lanes a pull request needs, from the files it changes. A lane reads
+  # only its own trees, so a change to the web app cannot fail the six Python
+  # test lanes and a change to src/ cannot fail the extension's build. One
+  # full run holds 13 runners for about 915 runner-seconds, 615 of them the
+  # Python test lanes, and the account runs 20 jobs at once (measured
+  # 2026-12-27), so a run that starts only its own lanes is what lets several
+  # pull requests be judged together.
+  # Skipped where the run decides what lands: a merge-queue batch, a push to
+  # main and a run by hand have no output here, every `if` below reads that as
+  # needed, and the lanes start at once without waiting for this job.
+  # A path no rule below names (the workflows, the Makefile, a lockfile at the
+  # root, tools/) needs every lane.
+  changes:
+    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-queue/batch-')
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      python: ${{ steps.lanes.outputs.python }}
+      web: ${{ steps.lanes.outputs.web }}
+      extension: ${{ steps.lanes.outputs.extension }}
+    steps:
+      # The API rather than a checkout and a diff: no clone, and it answers
+      # for the pull request as it is now. No code from the branch runs here.
+      - name: Lanes the changed files need
+        id: lanes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          # A renamed file counts at both paths: moving a file out of a tree
+          # changes that tree.
+          rows=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | [.filename, .previous_filename // empty] | @tsv')
+          python=false web=false extension=false
+          # The API stops listing at a limit of its own. A list that is not
+          # the whole pull request decides nothing, so every lane runs.
+          if [ "$(grep -c . <<<"$rows")" -ne "$CHANGED_FILES" ]; then
+            python=true web=true extension=true
+          fi
+          while IFS= read -r path; do
+            case "$path" in
+              '') ;;
+              # Run by the extension's `npm test` and kept under tests/.
+              tests/extension/*) python=true extension=true ;;
+              src/*|tests/*|alembic/*) python=true ;;
+              # The web app installs the client from packages/api-client.
+              web/*|packages/api-client/*) web=true ;;
+              extension/*) extension=true ;;
+              # Documentation is read by `repo-files` alone.
+              docs/*) ;;
+              */*) python=true web=true extension=true ;;
+              *.md) ;;
+              *) python=true web=true extension=true ;;
+            esac
+          done < <(tr '\t' '\n' <<<"$rows")
+          printf '%s\n' "python=$python" "web=$web" "extension=$extension" | tee -a "$GITHUB_OUTPUT"
+
   gate:
     runs-on: ubuntu-latest
     permissions:
@@ -172,6 +231,8 @@ jobs:
   # gate plus a second job hand-off, to save the lanes' runner time on the
   # 1 run in 200 where the gate failed (measured 2026-11-01).
   static:
+    needs: changes
+    if: ${{ !failure() && !cancelled() && needs.changes.outputs.python != 'false' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -256,7 +317,54 @@ jobs:
           path: manifest.json
           if-no-files-found: error
 
+  # What the Python lanes still owe a pull request that changes none of their
+  # trees. Some Python tests read the web app, the extension and the
+  # documentation (the sign-in failures the web app words, the routes the
+  # extension calls, the environment page), and some read every tracked file.
+  # Those run here, selected by what they read rather than from a list that
+  # would drift, with the em dash check `static` otherwise runs.
+  repo-files:
+    needs: changes
+    if: ${{ !failure() && !cancelled() && needs.changes.outputs.python == 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/jobtracker_ci
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/jobtracker_ci
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - name: No em dashes
+        run: make prose
+      - name: Start Postgres in the background
+        run: |
+          tools/ci/container start pg \
+            pgvector/pgvector:pg18-trixie@sha256:78bf48b801e792f99e3ac62b5036fd3876e9be48afda16c1e331af1c75ceb2ff \
+            -p 5432:5432 -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=jobtracker_ci
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Wait for Postgres
+        run: tools/ci/container wait pg 60 docker exec pg pg_isready -h 127.0.0.1 -U ci
+      # Every test file that names one of those trees as a path, or lists the
+      # tracked files. Whole files, so it runs more than it must and never
+      # less; an empty selection fails the step.
+      # ponytail: a test that reaches those trees through a helper in another
+      # file is not selected here and first runs in the merge-queue batch.
+      # Give such tests a marker and select on it if one is ever written.
+      - name: Python tests that read the web app, the extension or the documentation
+        run: |
+          git grep -lzE '"(web|extension|docs)["/]|ls-files|\.md"' -- 'tests/*.py' \
+            | xargs -0 python -m pytest -q
+
   extension:
+    needs: changes
+    if: ${{ !failure() && !cancelled() && needs.changes.outputs.extension != 'false' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -285,6 +393,8 @@ jobs:
           include-hidden-files: true
 
   web:
+    needs: changes
+    if: ${{ !failure() && !cancelled() && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -306,6 +416,8 @@ jobs:
   # tests/test_openapi_current.py holds openapi.json to the routes, so the
   # two hold the client to the server. No Python: it reads the committed file.
   api-client:
+    needs: changes
+    if: ${{ !failure() && !cancelled() && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -325,9 +437,12 @@ jobs:
   # for a major release (docs/api-versioning.md). Immich's check-openapi is
   # the model. Pull requests only: a merge-queue batch holds pull requests
   # that each passed this already and carries no labels of its own, and a
-  # push to main has nothing to compare against but itself.
+  # push to main has nothing to compare against but itself. openapi.json is
+  # a path every lane runs for, so a pull request that skips the Python
+  # lanes has not changed it.
   api-compat:
-    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-queue/batch-')
+    needs: changes
+    if: ${{ !failure() && !cancelled() && needs.changes.outputs.python != 'false' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-queue/batch-') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -390,6 +505,8 @@ jobs:
           exit 1
 
   tests:
+    needs: changes
+    if: ${{ !failure() && !cancelled() && needs.changes.outputs.python != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -406,45 +523,80 @@ jobs:
       shards: 6
       revision: ${{ github.sha }}
 
-  # Preserve the required check name. Every job must pass and the lanes must
-  # account for the complete collection before this gate can be green. There
+  # Preserve the required check name. Every job the changed files need must
+  # pass, a job they do not need must have been skipped for that reason and no
+  # other, and the lanes must account for the complete collection before this
+  # gate can be green. There
   # is no exemption for an auto-fix push: that run fails in `gate`, so a green
   # `check` only ever comes from a run that judged the commit it started from.
   check:
     if: always()
-    needs: [gate, static, extension, web, api-client, api-compat, tests]
+    needs: [changes, gate, static, repo-files, extension, web, api-client, api-compat, tests]
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - name: Require successful preparation and execution
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          PYTHON: ${{ needs.changes.outputs.python }}
+          WEB: ${{ needs.changes.outputs.web }}
+          EXTENSION: ${{ needs.changes.outputs.extension }}
           GATE_RESULT: ${{ needs.gate.result }}
           STATIC_RESULT: ${{ needs.static.result }}
+          REPO_FILES_RESULT: ${{ needs.repo-files.result }}
           EXTENSION_RESULT: ${{ needs.extension.result }}
           WEB_RESULT: ${{ needs.web.result }}
           API_CLIENT_RESULT: ${{ needs.api-client.result }}
           API_COMPAT_RESULT: ${{ needs.api-compat.result }}
           TEST_RESULT: ${{ needs.tests.result }}
         run: |
-          test "$GATE_RESULT" = success
-          test "$STATIC_RESULT" = success
-          test "$EXTENSION_RESULT" = success
-          test "$WEB_RESULT" = success
-          test "$API_CLIENT_RESULT" = success
-          # Skipped on a push and on a merge-queue batch, by its own `if`.
-          case "$API_COMPAT_RESULT" in success|skipped) ;; *) exit 1 ;; esac
-          test "$TEST_RESULT" = success
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          # A job, its result, and `false` where `changes` found the pull
+          # request does not need it. Anything but `false`, the empty output
+          # of a run `changes` sat out included, means the job had to pass.
+          settled() {
+            local want=success
+            if [ "$3" = false ]; then want=skipped; fi
+            if [ "$2" != "$want" ]; then
+              echo "::error::$1 ended $2 where this run needed $want"
+              exit 1
+            fi
+          }
+          # Skipped on a push, a run by hand and a merge-queue batch.
+          case "$CHANGES_RESULT" in success|skipped) ;; *) settled changes "$CHANGES_RESULT" ;; esac
+          settled gate "$GATE_RESULT"
+          settled static "$STATIC_RESULT" "$PYTHON"
+          settled tests "$TEST_RESULT" "$PYTHON"
+          settled extension "$EXTENSION_RESULT" "$EXTENSION"
+          settled web "$WEB_RESULT" "$WEB"
+          settled api-client "$API_CLIENT_RESULT" "$WEB"
+          # In place of the Python lanes, so needed exactly when they are not.
+          if [ "$PYTHON" = false ]; then
+            settled repo-files "$REPO_FILES_RESULT"
+          else
+            settled repo-files "$REPO_FILES_RESULT" false
+          fi
+          # Also skipped on a push and on a merge-queue batch, by its own `if`.
+          case "$API_COMPAT_RESULT" in
+            skipped) ;;
+            *) settled api-compat "$API_COMPAT_RESULT" "$PYTHON" ;;
+          esac
+      # The collection is accounted for where the lanes ran. The step above
+      # has already refused a run that skipped them without `changes` saying so.
+      - if: needs.tests.result == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: needs.tests.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: test-manifest
           path: collection
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: needs.tests.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: timings-*
           path: measurements
       - name: Verify every collected test executed exactly once
+        if: needs.tests.result == 'success'
         run: python tools/test_performance.py measurements --shards=6 --manifest=collection/manifest.json | tee "$GITHUB_STEP_SUMMARY"

@@ -321,6 +321,33 @@ time to save runner time on the 1 run in 200 whose gate failed (measured
 and exported against a DSN on a closed port it is byte-identical to the
 committed file.
 
+**A pull request runs only the lanes its files can fail.** The `changes` job
+in `ci.yml` reads the changed paths and the other jobs start by its answer:
+
+| the pull request changes only | jobs that run |
+|---|---|
+| `src/`, `tests/`, `alembic/` | `gate`, `static`, the test lanes, `api-compat` |
+| `web/`, `packages/api-client/` | `gate`, `web`, `api-client`, `repo-files` |
+| `extension/` | `gate`, `extension`, `repo-files` |
+| `docs/`, a root `*.md` | `gate`, `repo-files` |
+| any other path | all of them |
+
+`tests/extension/` counts as both Python and extension. `repo-files` stands in
+for the Python lanes when none of their trees changed: it runs the em dash
+check and every Python test file that names `web`, `extension` or `docs` as a
+path or lists the tracked files, because those tests can fail on such a
+change. A Python test that reads one of those trees must name the tree in its
+own file, or it is not selected there. `check` still reports on every run and
+passes a skipped job only when `changes` said the files do not need it. A
+merge-queue batch, a push to main and a run by hand skip `changes` and run
+every lane, so what lands is always judged in full, and a new top-level
+directory runs everything until a rule in `changes` names it.
+
+The reason is runner time, not wall time. A full run takes 13 runners and
+about 915 runner-seconds, 615 of them the seven Python test lanes (67-79 s of
+pytest in each shard after about 20 s of setup), against an account limit of
+20 jobs at once (measured 2026-12-27).
+
 ## The compose end-to-end test
 
 `e2e/` runs the compose install as a self-hoster gets it: `docker-compose.yml`
