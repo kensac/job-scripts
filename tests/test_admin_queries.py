@@ -5,6 +5,7 @@ from core.verdicts.ledger import add_ai_result
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories.answers import paid_answer
+from tests.factories.jobs import make_fetch
 
 
 def test_admin_failures_breakdown_grouped_by_worker_and_host(client, admin_headers):
@@ -19,6 +20,23 @@ def test_admin_failures_breakdown_grouped_by_worker_and_host(client, admin_heade
     assert by_host[("hosta.example.com", "closed")] == 2
     assert by_host[("hostb.example.com", "clearance")] == 1
     assert all(r["worker"] for r in rows)
+
+
+def test_failure_items_are_newest_first_across_calls_and_fetches(client, admin_headers):
+    url = "https://hostc.example.com/1"
+    add_ai_result(url, "failed", check_type="closed", error="boom")
+    call = db.query_one("SELECT id FROM ai_queries WHERE url = %s", (url,))["id"]
+    fetch = make_fetch(url, status="failed")
+    if fetch == call:
+        fetch = make_fetch(url, status="failed")
+    # Whichever table holds the higher id holds the older failure.
+    older, newest = ("page_fetches", "closed") if fetch > call else ("ai_queries", "content")
+    db.execute(f"UPDATE {older} SET created_at = now() - interval '1 hour' WHERE url = %s", (url,))
+
+    items = client.get(
+        "/v1/admin/failures", params={"host": "hostc.example.com"}, headers=admin_headers
+    ).json()["items"]
+    assert items[0]["check_type"] == newest
 
 
 def test_query_options_serves_live_vocabularies(client, admin_headers):
