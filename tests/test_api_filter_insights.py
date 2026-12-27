@@ -35,6 +35,24 @@ def test_sibling_count_is_per_name_when_a_prompt_has_several(client, admin_heade
     assert rows["hash_aaaa"]["sibling_hashes_by_name"] == {"default": 1, "general": 0}
 
 
+def test_a_scoped_report_still_counts_a_names_other_versions(client, admin_headers):
+    """Editing a prompt leaves its old hash with no filter, so narrowing to the
+    filter's owner, or to its hash, dropped the version the count is about."""
+    owner = make_user()
+    db.execute(
+        "INSERT INTO user_filters (user_id, name, prompt, prompt_hash, enabled) "
+        "VALUES (%s, 'pay', 'p', 'hash_new', true)",
+        (owner,),
+    )
+    reject_with_reason("https://j.test/1", "No pay disclosed.", "hash_old", "pay")
+    reject_with_reason("https://j.test/2", "No pay disclosed.", "hash_new", "pay")
+
+    for scope in ({"user": owner}, {"prompt_hash": "hash_new"}):
+        (row,) = get_rejection_reasons(client, admin_headers, **scope)["prompt_versions"]
+        assert row["prompt_hash"] == "hash_new"
+        assert row["sibling_hashes_by_name"] == {"pay": 1}
+
+
 def test_group_counts_exceed_rejections_because_groups_overlap(client, admin_headers):
     reject_with_reason(
         "https://j.test/1",

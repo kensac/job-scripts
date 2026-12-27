@@ -334,8 +334,22 @@ def _rejection_report(
 
     # A name that appears under more than one hash in this window spans a
     # prompt edit; the caller needs to know before it presents them as one row.
+    # A scoped report's totals leave the other versions out, the edited prompt
+    # no filter holds any more among them, so it asks the window for them.
+    versions = totals
+    if hash_clause:
+        versions = db.query(
+            f"""
+            SELECT prompt_hash, array_agg(DISTINCT filter_name COLLATE "C") AS filter_names
+            FROM ai_queries
+            WHERE check_type = 'custom' AND prompt_hash IS NOT NULL
+              AND filter_name = ANY(%(names)s) AND {DECISION_WINDOW_SQL}
+            GROUP BY 1
+            """,
+            {"days": days, "names": [name for row in totals for name in row["filter_names"]]},
+        )
     by_name: dict[str, set[str]] = collections.defaultdict(set)
-    for row in totals:
+    for row in versions:
         for name in row["filter_names"]:
             by_name[name].add(row["prompt_hash"])
 
