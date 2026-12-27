@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { getPublicJobList } from '@/lib/jobs/lists/server'
+import { cache } from 'react'
+import { getPublicJobList, getPublicJobLists } from '@/lib/jobs/lists/server'
 import {
   JOB_LIST_PAGE_SIZE,
   JOB_LIST_SORTS,
@@ -10,7 +11,6 @@ import {
   type PublicJobList,
 } from '@/lib/jobs/lists/types'
 import { WEBSITE_URL } from '@/lib/constants'
-import { getPublicJobLists } from '@/lib/jobs/lists/server'
 import { BoardCard } from '../board-card'
 import { Board } from './board'
 
@@ -26,11 +26,13 @@ import { Board } from './board'
  * the same: five minutes of "probably fine" is not a property you want on
  * a takedown.
  *
- * The cost is one upstream call per render, which the API answers behind
- * its own ETag, so the expensive part (the projection query) is what gets
- * skipped on a revalidation anyway.
+ * The cost is two upstream calls per render, the board and the index.
  */
 export const dynamic = 'force-dynamic'
+
+/** The index, read once per request: the metadata takes the board's name
+ *  from it and the page its tabs. */
+const publicLists = cache(getPublicJobLists)
 
 type Props = {
   params: Promise<{ slug: string }>
@@ -61,17 +63,20 @@ async function loadBoard(
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  // Deliberately not loadBoard. Calling notFound() from generateMetadata
-  // resolves the boundary OUTSIDE this segment, so an unknown slug
-  // rendered the root not-found page instead of this route's own. The
-  // status is a separate, measured problem: `app/(site)/loading.tsx` used
-  // to stream above this route; it no longer does, but an unloadable
-  // board is served noindex regardless, which a crawler takes over a
-  // status.
-  let board: PublicJobList
-  try {
-    board = await getPublicJobList(slug, { limit: 1 })
-  } catch {
+  // Never notFound(). Calling it from generateMetadata resolves the
+  // boundary OUTSIDE this segment, so an unknown slug rendered the root
+  // not-found page instead of this route's own. The status is a separate,
+  // measured problem: `app/(site)/loading.tsx` used to stream above this
+  // route; it no longer does, but an unloadable board is served noindex
+  // regardless, which a crawler takes over a status.
+  //
+  // The index holds the name and description of every published board,
+  // and the page reads it anyway, so the metadata costs no call of its own.
+  const board = await publicLists().then(
+    (index) => index.job_lists.find((l) => l.slug === slug),
+    () => undefined,
+  )
+  if (!board) {
     return { title: 'Job list', robots: { index: false, follow: false } }
   }
   const path = `/lists/${slug}`
@@ -144,7 +149,7 @@ export default async function JobListPage({ params, searchParams }: Props) {
     },
   ]
   try {
-    const index = await getPublicJobLists()
+    const index = await publicLists()
     if (index.job_lists.length > 0) lists = index.job_lists
   } catch {
     // The board is the page; its own tab is enough to render it.
