@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from core.fetching import client
 from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -49,3 +52,23 @@ def test_smartrecruiters_pages_by_offset_and_names_the_company(monkeypatch):
     assert out[0].url == "https://jobs.smartrecruiters.com/BoschGroup/744000147613789"
     assert out[0].date_posted == 1788566549
     assert [u.split("?")[1] for u in asked] == ["limit=100&offset=0", "limit=100&offset=1"]
+
+
+def test_a_smartrecruiters_walk_that_skips_a_row_is_a_partial_pull(monkeypatch):
+    """A posting closed mid-pull moves every row up one and lowers
+    `totalFound` with it: the walk skips the third row, and only the first
+    page's count says so."""
+
+    def get(url, **kw):
+        offset = int(url.split("offset=")[1])
+        total, ids = {0: (4, ["1", "2"]), 2: (3, ["4"]), 3: (3, [])}[offset]
+        content = [
+            {"id": i, "name": f"Role {i}", "company": {"identifier": "Acme", "name": "Acme"}}
+            for i in ids
+        ]
+        return _Resp({"offset": offset, "limit": 100, "totalFound": total, "content": content})
+
+    monkeypatch.setattr(client.session, "get", get)
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://api.smartrecruiters.com/v1/companies/Acme/postings")
+    assert [p.title for p in raised.value.postings] == ["Role 1", "Role 2", "Role 4"]
