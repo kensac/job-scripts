@@ -278,13 +278,11 @@ export function restorePipelineApplication(
 export function getMessageCandidates(
   messageId: number,
   q?: string,
-  limit = 20,
 ): Promise<MessageCandidates> {
-  const params = new URLSearchParams({ limit: String(limit) })
-  if (q) params.set('q', q)
+  const qs = q ? `?${new URLSearchParams({ q })}` : ''
   return call<Record<string, unknown>>(
     'GET',
-    `/user/messages/${messageId}/candidates?${params}`,
+    `/user/messages/${messageId}/candidates${qs}`,
   ).then((r) => {
     const msg = (r?.message ?? null) as Record<string, unknown> | null
     return {
@@ -494,10 +492,10 @@ export function listThreads(p: {
 }
 
 /** The exchange around one message, oldest first. */
-export function readThread(messageId: number, limit = 50): Promise<ThreadRead> {
+export function readThread(messageId: number): Promise<ThreadRead> {
   return call<Record<string, unknown>>(
     'GET',
-    `/user/messages/${messageId}/thread?limit=${limit}`,
+    `/user/messages/${messageId}/thread`,
   ).then((r) => ({
     messages: toArray<Record<string, unknown>>(r?.messages).map((m) => ({
       id: n(m.id),
