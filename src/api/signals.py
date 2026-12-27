@@ -13,10 +13,12 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import db
+from api import db, rates
 
-# Minimum first-check sample size before reporting a board's dead-on-arrival rate.
-BOARD_RELIABILITY_MIN_CHECKED = 30
+# Minimum first-check sample size before reporting a board's dead-on-arrival
+# rate: the floor board analytics reports the same rate under by default
+# (api.analytics.assembly._decay), so the two agree on which boards have one.
+BOARD_RELIABILITY_MIN_CHECKED = rates.DEFAULT_MIN_SAMPLE
 
 REPOST_MIN_URLS = 2
 
