@@ -51,6 +51,12 @@ def test_the_funnel_counts_screened_postings_and_paid_reviews(client, admin_head
     ).json()
     assert scoped["rows"] == []
 
+    # An id past bigint names no one; it used to be a 500.
+    nobody = client.get(
+        f"/v1/admin/review-gates/report?days=7&user={2**63}", headers=admin_headers
+    ).json()
+    assert nobody["rows"] == []
+
     set_config("title_screens", {})
     off = client.get("/v1/admin/review-gates/report?days=7", headers=admin_headers).json()
     assert off["rows"] == []
