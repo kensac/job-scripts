@@ -45,3 +45,34 @@ def test_closing_a_reported_posting_removes_it_from_the_board(client, user_heade
         client.post("/v1/admin/jobs/999999/close", json={}, headers=admin_headers).status_code
         == 404
     )
+
+
+def test_a_second_answer_does_not_overwrite_the_first(client, user_headers, admin_headers):
+    jid = insert_job("src-cl", "https://x.test/cl2", company="Pools R Us", title="Engineer")
+    subscribe(user_id_for_subject("test-user"), "src-cl")
+    pass_closed_check("https://x.test/cl2")
+    filed = client.post(
+        f"/v1/user/jobs/{jid}/report",
+        json={"kind": "other", "message": "pool rental"},
+        headers=user_headers,
+    )
+    assert filed.status_code == 200, filed.text
+    [report] = client.get("/v1/admin/reports", headers=admin_headers).json()["rows"]
+    resolve = f"/v1/admin/reports/{report['id']}/resolve"
+
+    done = client.post(
+        resolve, json={"action": "resolved", "note": "closed it"}, headers=admin_headers
+    )
+    assert done.json() == {"id": report["id"], "status": "resolved"}
+
+    again = client.post(resolve, json={"action": "dismissed"}, headers=admin_headers)
+    assert again.status_code == 409
+    assert again.json()["detail"]["code"] == "ALREADY_ANSWERED"
+    [kept] = client.get(
+        "/v1/admin/reports", params={"status": "all"}, headers=admin_headers
+    ).json()["rows"]
+    assert (kept["status"], kept["resolution_note"]) == ("resolved", "closed it")
+    unknown = client.post(
+        "/v1/admin/reports/999999/resolve", json={"action": "resolved"}, headers=admin_headers
+    )
+    assert unknown.status_code == 404

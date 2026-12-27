@@ -369,9 +369,12 @@ def resolve_report(
     if body.action not in ("resolved", "dismissed"):
         raise refuse(400, "INVALID_ACTION", "action must be resolved or dismissed")
     row = reports.resolve_report(report_id, body.action, body.note)
-    if not row:
+    if row:
+        return ReportResolved(**row)
+    current = db.query_one("SELECT status FROM reports WHERE id = %s", (report_id,))
+    if current is None:
         raise refuse(404, "NOT_FOUND", "unknown report")
-    return ReportResolved(**row)
+    raise refuse(409, "ALREADY_ANSWERED", f"this report is already {current['status']}")
 
 
 class JobCorrection(BaseModel):
