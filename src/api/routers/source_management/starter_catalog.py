@@ -76,7 +76,8 @@ class StarterCatalog(BaseModel):
 def _entries(added: frozenset[str] = frozenset()) -> list[StarterEntry]:
     """Each catalog board against the sources table. A board is read by a
     source whose URL matches without regard to case, as
-    `api.sources.catalog.check_one_active_per_board` compares them."""
+    `api.sources.catalog.check_one_active_per_board` compares them, and a
+    switched-on reader is named before a switched-off copy."""
     rows = starter_boards()
     readers = {
         r["url"]: r["source"]
@@ -84,8 +85,8 @@ def _entries(added: frozenset[str] = frozenset()) -> list[StarterEntry]:
             "SELECT DISTINCT ON (c.url) c.url, s.name AS source "
             "FROM unnest(%(urls)s::text[]) c(url) "
             "JOIN sources s ON lower(s.listings_url) = lower(c.url) "
-            "ORDER BY c.url, s.name = ANY(%(names)s) DESC, s.active DESC, s.name",
-            {"urls": [b.listings_url for b in rows], "names": [b.name for b in rows]},
+            "ORDER BY c.url, s.active DESC, s.created_at, s.name",
+            {"urls": [b.listings_url for b in rows]},
         )
     }
     taken = {
