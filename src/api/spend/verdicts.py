@@ -233,7 +233,7 @@ def verdict_waste(params: dict, answers: str = _ANSWERS, later: str = "ai_querie
         Waste,
         f"""
         WITH scoped AS (
-            SELECT id, url, check_type, status, cost_usd
+            SELECT id, url, check_type, prompt_hash, status, cost_usd
             FROM {answers} a
         ),
         superseded AS (
