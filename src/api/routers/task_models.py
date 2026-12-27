@@ -173,7 +173,8 @@ def _model_health() -> dict[str, BatchHealth]:
 
     `failed_requests` over `requests` is the rate that matters - a model can
     complete every batch while failing lines inside them, which is what a
-    schema the model keeps breaking looks like.
+    schema the model keeps breaking looks like. Both count finished batches
+    only: a batch in flight has not reported its failures yet.
     """
     rows = db.query_as(
         BatchHealth,
@@ -183,8 +184,10 @@ def _model_health() -> dict[str, BatchHealth]:
                MAX(completed_at) AS last_completed_at,
                MIN(submitted_at) FILTER (WHERE completed_at IS NULL)
                    AS oldest_in_flight_at,
-               COALESCE(SUM(requests), 0) AS requests,
-               COALESCE(SUM(failed_count), 0) AS failed_requests
+               COALESCE(SUM(requests) FILTER (WHERE completed_at IS NOT NULL), 0)
+                   AS requests,
+               COALESCE(SUM(failed_count) FILTER (WHERE completed_at IS NOT NULL), 0)
+                   AS failed_requests
         FROM ai_batches
         WHERE model IS NOT NULL
           AND submitted_at > now() - interval '{HEALTH_WINDOW_DAYS} days'
