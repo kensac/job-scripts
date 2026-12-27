@@ -173,6 +173,23 @@ def test_superseded_verdicts_are_counted_as_waste(client, admin_headers):
     assert Decimal(str(body["waste"]["superseded_cost_usd"])) == Decimal("0.05")
 
 
+def test_another_prompts_verdict_supersedes_nothing(client, admin_headers):
+    """Two filters each judge one posting and both answers stay in force; only
+    the first prompt's own second answer replaces its first."""
+    for prompt_hash in ("mine", "theirs", "mine"):
+        paid_answer(
+            "https://s.test/shared",
+            "passed",
+            check_type="custom",
+            prompt_hash=prompt_hash,
+            model=NANO,
+            usage={"prompt_tokens": 1_000_000, "completion_tokens": 0, "total_tokens": 1_000_000},
+        )
+    body = client.get("/v1/admin/spend?days=30", headers=admin_headers).json()
+    assert body["waste"]["superseded_verdicts"] == 1
+    assert Decimal(str(body["waste"]["superseded_cost_usd"])) == Decimal("0.05")
+
+
 def _cost(*args, **kwargs) -> Decimal:
     cost = pricing.estimate_cost_usd(*args, **kwargs)
     assert cost is not None, "the model has no price"
