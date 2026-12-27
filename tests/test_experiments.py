@@ -122,7 +122,8 @@ def test_the_sample_is_fixed_by_its_seed():
     first = [r["url"] for r in exp.sample(3, "seed-a")]
     assert first == [r["url"] for r in exp.sample(3, "seed-a")]
     assert set(first) <= set(urls) and len(first) == 3
-    assert first != [r["url"] for r in exp.sample(3, "seed-b")] or True
+    # The urls are named (_sample), so both md5 orders are fixed and differ.
+    assert first != [r["url"] for r in exp.sample(3, "seed-b")]
 
 
 def test_an_arm_the_model_refuses_is_named_before_submission():
