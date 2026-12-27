@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Btn,
   DrawerSection,
@@ -17,6 +17,7 @@ import {
   LoadState,
 } from '../ui/kit'
 import { fmtDateTime, fmtInt, humanize } from '../lib/format'
+import { useJsonResource } from '../lib/use-json-resource'
 import { AdminCorrect } from './admin-correct'
 import type { MailDetail, MailEvent, MailMatch } from '../lib/api'
 import { BASE_PATH } from '@/lib/base-path'
@@ -78,6 +79,8 @@ function History({
   )
 }
 
+const parseDetail = (payload: unknown) => payload as MailDetail
+
 /**
  * One message: what arrived, what the model made of it, and every attempt
  * to attach it to an application.
@@ -93,25 +96,18 @@ export function MailDetailView({
   id: number
   onChanged: () => void
 }) {
-  const [data, setData] = useState<MailDetail | null>(null)
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [reloadKey, setReloadKey] = useState(0)
   const [correcting, setCorrecting] = useState(false)
+  // Each message owns its read: the correction below is sent for `id`, so
+  // an earlier message's late answer must never be what is on screen.
+  const { data, loading, error } = useJsonResource(
+    `${BASE_PATH}/admin/api/mail/${id}`,
+    parseDetail,
+    reloadKey,
+  )
 
-  useEffect(() => {
-    setState('loading')
-    fetch(`${BASE_PATH}/admin/api/mail/${id}`, { cache: 'no-store' })
-      .then((r) => (r.ok ? (r.json() as Promise<MailDetail>) : null))
-      .then((d) => {
-        if (!d) return setState('error')
-        setData(d)
-        setState('ok')
-      })
-      .catch(() => setState('error'))
-  }, [id, reloadKey])
-
-  if (state === 'loading') return <Skeleton className="h-96 w-full rounded" />
-  if (state === 'error' || !data?.message) {
+  if (loading) return <Skeleton className="h-96 w-full rounded" />
+  if (error || !data?.message) {
     return <LoadState state="error" noun="this message" />
   }
 
