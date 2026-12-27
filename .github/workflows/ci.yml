@@ -18,9 +18,14 @@ concurrency:
 
 # Pull requests run without production credentials. Forks receive only a
 # read-only workflow token; neither collection nor test lanes may read secrets.
+# The jobs that need no docker (`gate`, `extension`, `web`, `api-client`) run
+# on the runner label in the repository variable CI_LIGHT_RUNNER, which leaves
+# the hosted runners to the jobs that do. Unset, or for a fork's pull request,
+# they run on GitHub's. Self-hosted runners down: delete the variable, and
+# re-run what is queued.
 jobs:
   gate:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     outputs:
@@ -257,7 +262,7 @@ jobs:
           if-no-files-found: error
 
   extension:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     steps:
@@ -285,7 +290,7 @@ jobs:
           include-hidden-files: true
 
   web:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     steps:
@@ -306,7 +311,7 @@ jobs:
   # tests/test_openapi_current.py holds openapi.json to the routes, so the
   # two hold the client to the server. No Python: it reads the committed file.
   api-client:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     steps:

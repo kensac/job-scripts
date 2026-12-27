@@ -321,6 +321,14 @@ time to save runner time on the 1 run in 200 whose gate failed (measured
 and exported against a DSN on a closed port it is byte-identical to the
 committed file.
 
+**CI jobs that need no docker can run on self-hosted runners.** `gate`,
+`extension`, `web` and `api-client` take their `runs-on` from the repository
+variable `CI_LIGHT_RUNNER` (a runner label). Unset, they run on GitHub's
+runners, as a fork's pull request always does. A job queued for a label no
+runner has waits rather than fails: if the runners are down, run
+`gh variable delete CI_LIGHT_RUNNER` and re-run the queued runs. A job moved
+to them must not call docker, because those runners have no docker daemon.
+
 ## The compose end-to-end test
 
 `e2e/` runs the compose install as a self-hoster gets it: `docker-compose.yml`
