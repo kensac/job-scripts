@@ -23,8 +23,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/queue',
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
 }))
+const feed = vi.hoisted(() => ({ data: null as unknown }))
 vi.mock('@/hooks/useLiveFeed', () => ({
-  useLiveFeed: () => ({ data: null, state: 'idle', gaps: 0 }),
+  useLiveFeed: () => ({ data: feed.data, state: 'idle', gaps: 0 }),
 }))
 vi.mock('../ui/views', () => ({ ViewBar: () => null }))
 
@@ -129,5 +130,75 @@ describe('queue summary drill-down', () => {
     navigation.query = 'status=all'
     await dom.render(<QueuePage />)
     expect(taskStatus()).toBeNull()
+  })
+})
+
+describe('queue live events', () => {
+  const dom = domTest()
+  const task = {
+    attempts: 1,
+    progress: null,
+    error: null,
+    created_at: null,
+    started_at: null,
+    finished_at: null,
+  }
+  // What api.events.task_event sends: no worker.
+  const event = (fields: Record<string, unknown>) => ({
+    type: 'task',
+    task: { ...task, status: 'running', source: null, ...fields },
+  })
+
+  const rows = () => document.querySelector('tbody')?.textContent ?? ''
+  const open = async (query: string) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            nodes: [
+              {
+                ...task,
+                id: '501',
+                kind: 'ingest',
+                worker: 'host-a',
+                status: 'pending',
+                payload: { user_id: 7 },
+              },
+            ],
+            page_info: { end_cursor: null, has_next_page: false },
+            summary,
+            names: [],
+          }),
+        }),
+      ),
+    )
+    navigation.query = query
+    feed.data = null
+    await dom.render(<QueuePage />)
+    expect(rows()).toContain('501')
+  }
+  const receive = async (fields: Record<string, unknown>) => {
+    feed.data = event(fields)
+    await dom.render(<QueuePage />)
+    feed.data = null
+  }
+
+  it('leaves out a task of a person the user filter excludes', async () => {
+    await open('user=7')
+    await receive({ id: '502', kind: 'ingest', user_id: 9 })
+    expect(rows()).not.toContain('502')
+    await receive({ id: '503', kind: 'ingest', user_id: 7 })
+    expect(rows()).toContain('503')
+  })
+
+  it('keeps the worker of a loaded task, and its row under a worker filter', async () => {
+    await open('worker=host-a')
+    await receive({ id: '501', kind: 'ingest', user_id: 7 })
+    expect(rows()).toContain('501')
+    expect(rows()).toContain('running')
+    expect(rows()).toContain('host-a')
   })
 })
