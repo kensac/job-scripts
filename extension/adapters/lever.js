@@ -260,11 +260,10 @@ export function createAdapter(context) {
     if (first.type === "radio" || first.type === "checkbox") {
       let took = false;
       for (const c of ctls) {
-        if (wants.includes(optionLabel(c).toLowerCase()) && !c.checked) {
-          c.click();
-          took = true;
-          if (first.type === "radio") break;
-        }
+        if (!wants.includes(optionLabel(c).toLowerCase())) continue;
+        if (!c.checked) c.click();
+        took = true;
+        if (first.type === "radio") break;
       }
       return took;
     }

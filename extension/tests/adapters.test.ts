@@ -33,6 +33,24 @@ test("Lever reads and writes the same named facts without a window profile", asy
   await window.happyDOM.close();
 });
 
+// The review applies an answer the form may already show: a choice that is
+// already ticked is the answer taken, not a refusal.
+for (const [name, create, markup, url] of [
+  ["Lever", lever, '<form id="application-form"><div class="application-question"><div class="application-label">Languages</div><label><input type="checkbox" name="cards[a][field0]" value="Go">Go</label><label><input type="checkbox" name="cards[a][field0]" value="Rust">Rust</label></div></form>', "https://jobs.lever.co/example/apply"],
+  ["Greenhouse", greenhouse, '<form id="application-form"><label for="q_go">Go</label><input type="checkbox" id="q_go" name="languages"><label for="q_rust">Rust</label><input type="checkbox" id="q_rust" name="languages"></form>', "https://job-boards.greenhouse.io/example/jobs/123"],
+] as const) test(`${name} takes a choice that is already ticked`, async () => {
+  const { window, context, operation } = dom(markup, url);
+  const adapter: Adapter = create(context);
+  const fields = await adapter.read();
+  assert.equal(fields.length, 1);
+  operation.start();
+  assert.equal(await adapter.fill(fields[0]!, "Go", null), true);
+  assert.equal(await adapter.fill(fields[0]!, "Go", null), true);
+  assert.equal(adapter.current(fields[0]!), "Go");
+  operation.finish();
+  await window.happyDOM.close();
+});
+
 test("Ashby's canonical name field identifies the full-name fact despite its label", async () => {
   const { window, context } = dom('<div class="ashby-application-form-field-entry"><label for="_systemfield_name">Preferred First &amp; Last Name</label><input id="_systemfield_name"></div>', "https://jobs.ashbyhq.com/example/application");
   const fields = await ashby(context).read();
