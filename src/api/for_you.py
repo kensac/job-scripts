@@ -98,6 +98,9 @@ def compute(user_id: int, run_id: int, window_days: int) -> dict[str, int]:
         if rows
         else []
     )
+    # A row is a job, so a filter keeping any listing of it keeps the row. The
+    # best-ranked one may be on a source the person's filter never reads.
+    kept_by_copy = {c for r, c in zip(rows, copy_of, strict=True) if r["kept"]}
     ids = [r["id"] for r in rows]
     with db.transaction():
         db.execute("DELETE FROM recommended_postings WHERE user_id = %s", (user_id,))
@@ -113,7 +116,7 @@ def compute(user_id: int, run_id: int, window_days: int) -> dict[str, int]:
                 ids,
                 [float(r["score"]) for r in rows],
                 list(range(1, len(rows) + 1)),
-                [bool(r["kept"]) for r in rows],
+                [bool(r["kept"]) or i in kept_by_copy for i, r in enumerate(rows)],
                 [ids[c] if c is not None else None for c in copy_of],
             ),
         )
