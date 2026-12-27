@@ -431,13 +431,13 @@ export function getApplyReport(): Promise<ApplyReport> {
     most_often_corrected: toArray(r?.most_often_corrected),
   }))
 }
-export function listFills(limit = 100): Promise<ApplyFill[]> {
+export function listFills(limit: number): Promise<ApplyFill[]> {
   return call<{ fills?: unknown }>(
     'GET',
     `/user/apply/fills?limit=${limit}`,
   ).then((r) => toArray<ApplyFill>(r?.fills))
 }
-export function listApplyReports(limit = 100): Promise<ApplyProblemReport[]> {
+export function listApplyReports(limit: number): Promise<ApplyProblemReport[]> {
   return call<{ reports?: unknown }>(
     'GET',
     `/user/apply/reports?limit=${limit}`,
