@@ -62,16 +62,10 @@ export function NextStepAction({
       {!row.status ? (
         <Btn
           variant="primary"
-          onClick={() =>
-            savePatch({
-              status: 'Application Submitted',
-              ...(row.date_applied
-                ? {}
-                : {
-                    date_applied: new Date().toISOString().slice(0, 10),
-                  }),
-            })
-          }
+          // No day sent: the API dates an undated application on the
+          // instance's day. The browser's UTC date is tomorrow on an
+          // evening west of Greenwich.
+          onClick={() => savePatch({ status: 'Application Submitted' })}
         >
           Mark applied
         </Btn>

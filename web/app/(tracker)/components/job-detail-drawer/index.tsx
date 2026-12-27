@@ -83,8 +83,8 @@ export function JobDetailDrawer({
         prev && prev.row ? { ...prev, row: { ...prev.row, ...patch } } : prev,
       )
       return patchJob(jobId, patch)
-        .then((): SaveResult => {
-          onRowPatched?.(jobId, patch)
+        .then((res): SaveResult => {
+          onRowPatched?.(jobId, { ...patch, ...res.autofilled })
           // A status can create the application (an applied status does),
           // so its standing is read again; the rest of the panel is
           // already what was just written. A failed re-read keeps the
