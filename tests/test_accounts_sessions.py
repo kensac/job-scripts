@@ -8,7 +8,7 @@ import hashlib
 import pytest
 
 from api import db, instance
-from api.accounts import sessions
+from api.accounts import passwords, sessions
 from tests.auth_support import auth_headers
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -65,6 +65,30 @@ def test_an_unknown_expired_or_revoked_session_is_refused(client):
     _, token = _signed_in(client)
     sessions.revoke(token)
     assert client.get("/v1/auth/session").status_code == 401
+
+
+def test_a_password_replaced_while_it_was_checked_signs_nobody_in(client, monkeypatch):
+    user_id = make_user(sub="password-person", email="person@example.test")
+    row = db.query_one(
+        "INSERT INTO user_identities (user_id, kind, issuer, subject, password_hash) "
+        "VALUES (%s, 'password', '', 'person@example.test', %s) RETURNING id",
+        (user_id, passwords.hash_password("the old password")),
+    )
+    assert row is not None
+    replacement = passwords.hash_password("the new password")
+    verify = passwords.verify
+
+    def replaced_meanwhile(stored_hash: str | None, password: str) -> bool:
+        ok = verify(stored_hash, password)
+        passwords.replace(row["id"], replacement, keep_session_id=None, reset=True)
+        return ok
+
+    monkeypatch.setattr(passwords, "verify", replaced_meanwhile)
+    resp = client.post(
+        "/v1/auth/login", json={"email": "person@example.test", "password": "the old password"}
+    )
+    assert resp.status_code == 401
+    assert db.query("SELECT id FROM user_sessions") == []
 
 
 def test_a_write_without_origin_or_token_is_refused(client, public_url):
