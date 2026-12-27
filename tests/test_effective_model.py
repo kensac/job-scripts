@@ -77,6 +77,20 @@ class TestASubstitutionIsReported:
         assert "effective_model" in body
 
 
+def test_a_parameter_the_substitute_refuses_is_not_sent(client, user_headers):
+    """The effort was saved for the chosen model; the one that runs in its
+    place answers it with a 400 on every call."""
+    user_id = user_id_for_subject("test-user")
+    _choose(user_id, "gpt-5.6-luna")
+    db.execute(
+        "UPDATE user_settings SET ai_params = %s WHERE user_id = %s",
+        (db.jsonb({"reasoning_effort": "none", "max_output_tokens": 2000}), user_id),
+    )
+    _, cfg = entitlements.load_config(user_id)
+    assert cfg.model == "gpt-5-nano"
+    assert cfg.params == {"max_output_tokens": 2000}
+
+
 class TestItComesFromTheSamePlaceTheWorkDoes:
     def test_the_reported_model_is_the_one_resolve_returns(self, client, user_headers):
         """Re-deriving the rule in the router would drift and start describing
