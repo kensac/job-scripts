@@ -215,14 +215,14 @@ def list_locations(
     )
 
 
+# The string is the rest of the path: a location can hold a slash ("NYC/SF"),
+# and the server decodes %2F before it matches a route.
 @router.put("/locations/{text:path}")
 def put_location(
     text: str, body: LocationPut, user: AuthedUser = Depends(require_admin)
 ) -> PlacedLocation:
     """A person's classification of one string, kept over the model's: the
-    sweep never re-asks about a string that has a row. The string is the rest
-    of the path, because a location can hold a slash ("NYC/SF") and the server
-    decodes %2F before it matches a route."""
+    sweep never re-asks about a string that has a row."""
     location = text.strip()
     store(
         location,
