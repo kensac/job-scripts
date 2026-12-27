@@ -67,6 +67,17 @@ def test_srcset_is_blocked_as_well_as_src():
     assert "data-blocked-srcset" in safe
 
 
+def test_a_remote_srcset_candidate_after_a_local_one_is_blocked():
+    """The browser picks any candidate by screen density, so a tracker listed
+    second fetches as surely as one listed first."""
+    safe, blocked = sanitise(
+        '<img src="cid:logo" srcset="cid:logo 1x, https://tracker.test/px.gif 2x">'
+    )
+    assert blocked == 1
+    assert "srcset=" not in safe.replace("data-blocked-srcset=", "")
+    assert 'src="cid:logo"' in safe
+
+
 @pytest.mark.parametrize("attr", ["background", "poster"])
 def test_other_fetching_attributes_do_not_survive_at_all(attr):
     """These live on tags or attributes the allowlist does not keep, so they
