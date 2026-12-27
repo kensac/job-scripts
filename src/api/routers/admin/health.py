@@ -242,7 +242,9 @@ def failure_breakdown(
             SELECT id, created_at, url, check_type, company, job_title,
                    COALESCE(worker, 'unknown') AS worker, left(error, 300) AS error, reason
             FROM {_FAILURES}
-            ORDER BY id DESC LIMIT 200
+            -- By time: the two tables number their rows separately, so an id
+            -- orders one table's failures and says nothing across them.
+            ORDER BY created_at DESC, id DESC LIMIT 200
             """,
             params,
         )
