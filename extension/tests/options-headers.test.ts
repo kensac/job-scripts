@@ -18,6 +18,7 @@ async function options(sent: Array<Record<string, unknown>>) {
     send: async (message: Record<string, unknown>) => {
       sent.push(message);
       if (message.action === "get") return { ok: true, url: "https://a.example", paired: true, api: "/api/v1/", headers: { "CF-Access-Client-Secret": "for-a" } };
+      if (message.action === "forget") return { ok: false, error: "The extension did not answer." };
       return { ok: true };
     },
     requestPermission: async () => true,
@@ -63,5 +64,15 @@ test("pairing the same address again keeps its headers", async () => {
   const connect = sent.find((m) => m.action === "connect");
   assert.ok(connect, "paired");
   assert.deepEqual(connect.headers, { "CF-Access-Client-Secret": "for-a" });
+  page.close();
+});
+
+test("a disconnect the extension refused is said, not reported as done", async () => {
+  const page = await options([]);
+  const disconnect = [...page.document.querySelectorAll("button")].find((b) => b.textContent === "Disconnect")!;
+  await act(async () => disconnect.click());
+  await tick();
+  assert.equal(page.document.querySelector("[role=alert]")?.textContent, "The extension did not answer.");
+  assert.doesNotMatch(page.document.body.textContent!, /Disconnected/);
   page.close();
 });

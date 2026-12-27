@@ -156,7 +156,10 @@ function Manual({ bridge }: { bridge: OptionsBridge }) {
     await load();
   };
   const forget = async () => {
-    await bridge.send({ action: "forget" });
+    setError("");
+    setNote("");
+    const res = await bridge.send({ action: "forget" });
+    if (!res.ok) { setError(res.error || "Could not disconnect."); return; }
     setNote("Disconnected. Revoke the token on your Job Tracker's Set up the extension page too.");
     await load();
   };
