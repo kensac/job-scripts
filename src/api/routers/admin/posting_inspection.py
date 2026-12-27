@@ -195,17 +195,19 @@ _POSTING_TOTALS = """
 # sort of every fetch (4.3 s) rather than a walk of its index.
 #
 # The order is a url's newest check, then url, as the grouped read orders
-# last_seen descending. After a cursor at (time, url), each arm reads the
-# rows past it; a url found there whose newest check is not past the cursor
+# last_seen descending. Each arm ends on url too, or its limit would cut a run
+# of equal times at arbitrary urls and a page could skip some. After a cursor
+# at (time, url), each arm reads the rows past it; a url found there whose
+# newest check is not past the cursor
 # (a later check, or one at the cursor's time with a url not after its url)
 # was ordered before the cursor, and is dropped.
 _NEWEST_ROWS = """
     (SELECT url, created_at FROM ai_queries WHERE url IS NOT NULL {after}
-     ORDER BY created_at DESC LIMIT %(n)s)
+     ORDER BY created_at DESC, url LIMIT %(n)s)
     UNION ALL
     (SELECT url, created_at FROM page_fetches
      WHERE url IS NOT NULL AND method <> 'verification' {after}
-     ORDER BY created_at DESC LIMIT %(n)s)
+     ORDER BY created_at DESC, url LIMIT %(n)s)
     ORDER BY created_at DESC, url LIMIT %(n)s
 """
 _PAST_CURSOR = (
