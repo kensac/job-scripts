@@ -93,8 +93,9 @@ def patch_jobs(
     vanished or was never theirs, and failing everything for it would send
     the page back to one request per row."""
     fields = _patch_fields(body.patch)
-    allowed = touchable_job_ids(user.id, body.job_ids)
-    changed = [j for j in body.job_ids if j in allowed]
+    job_ids = list(dict.fromkeys(body.job_ids))
+    allowed = touchable_job_ids(user.id, job_ids)
+    changed = [j for j in job_ids if j in allowed]
     for job_id in changed:
         write_board_row(user.id, job_id, fields, publish=False)
     # One event for the whole selection, off the per-row path.
@@ -103,7 +104,7 @@ def patch_jobs(
     return BulkPatchResult(
         ok=True,
         updated=updated,
-        skipped=[j for j in body.job_ids if j not in allowed],
+        skipped=[j for j in job_ids if j not in allowed],
     )
 
 

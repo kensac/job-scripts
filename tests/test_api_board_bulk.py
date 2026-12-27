@@ -53,10 +53,11 @@ def test_bulk_patch_skips_what_the_caller_may_not_touch_and_refuses_an_empty_pat
     private = make_job(url="https://x.test/private", uploaded_by=other["id"])
     r = client.patch(
         "/v1/user/jobs",
-        json={"job_ids": [mine, private, 999999], "patch": {"status": "applied"}},
+        json={"job_ids": [mine, private, mine, 999999, private], "patch": {"status": "applied"}},
         headers=user_headers,
     )
     assert r.status_code == 200, r.text
+    # An id sent twice is one row.
     assert r.json()["updated"] == 1 and r.json()["skipped"] == [private, 999999]
     assert set(_rows(uid)) == {mine}
 
