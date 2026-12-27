@@ -15,9 +15,9 @@
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "024ace715f06a42d",
-  "dashboard_times_digest": "dbd9d254138ae268",
-  "dashboard_written_at": "2026-12-27T11:13:17+00:00",
+  "dashboard_digest": "989e654a31862b05",
+  "dashboard_times_digest": "920e36b7d23d5d05",
+  "dashboard_written_at": "2026-12-27T11:18:31+00:00",
   "entries": {
     "2727": {
       "batch_limit": null,
@@ -27,7 +27,7 @@
       "own_checks_superseded": true,
       "pr": 2727,
       "priority": 0,
-      "status_digest": "7a620c081374a917"
+      "status_digest": "ad584bbdb40664f8"
     }
   },
   "history": [
