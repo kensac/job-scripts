@@ -52,6 +52,18 @@ it('says signups are by invitation when no invitation came with the link', async
   expect(document.querySelector('form')).toBeNull()
 })
 
+it('keeps the page the person was headed to on its way back to sign in', async () => {
+  params = new URLSearchParams({ next: '/admin/setup?step=2' })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(CLOSED)),
+  )
+  await dom.render(<SignUpForm />)
+  expect(
+    document.querySelector('a[href^="/auth/sign-in"]')?.getAttribute('href'),
+  ).toBe('/auth/sign-in?next=%2Fadmin%2Fsetup%3Fstep%3D2')
+})
+
 it("takes an invitation's link to an account while signups are closed", async () => {
   window.history.replaceState(null, '', '/auth/sign-up?invite=inv-token')
   params = new URLSearchParams(window.location.search)
