@@ -195,17 +195,19 @@ _POSTING_TOTALS = """
 # sort of every fetch (4.3 s) rather than a walk of its index.
 #
 # The order is a url's newest check, then url, as the grouped read orders
-# last_seen descending. After a cursor at (time, url), each arm reads the
-# rows past it; a url found there whose newest check is not past the cursor
+# last_seen descending. Each arm ends on url too, or its limit would cut a run
+# of equal times at arbitrary urls and a page could skip some. After a cursor
+# at (time, url), each arm reads the rows past it; a url found there whose
+# newest check is not past the cursor
 # (a later check, or one at the cursor's time with a url not after its url)
 # was ordered before the cursor, and is dropped.
 _NEWEST_ROWS = """
     (SELECT url, created_at FROM ai_queries WHERE url IS NOT NULL {after}
-     ORDER BY created_at DESC LIMIT %(n)s)
+     ORDER BY created_at DESC, url LIMIT %(n)s)
     UNION ALL
     (SELECT url, created_at FROM page_fetches
      WHERE url IS NOT NULL AND method <> 'verification' {after}
-     ORDER BY created_at DESC LIMIT %(n)s)
+     ORDER BY created_at DESC, url LIMIT %(n)s)
     ORDER BY created_at DESC, url LIMIT %(n)s
 """
 _PAST_CURSOR = (
@@ -239,14 +241,7 @@ def _newest_urls(after: list | None, count: int, verdict: str | None = None) -> 
     kept: set[str] = set()
     while True:
         rows = db.query(_NEWEST_ROWS.format(after=past), {**params, "n": window})
-        whole = rows
-        if len(rows) == window:
-            # An arm cuts a run of equal times wherever its scan stops, so the
-            # oldest time read may lack urls that sort before the ones it has.
-            # A full window is at least as new as either arm's cut, so every
-            # newer time is whole; the oldest waits for a wider window.
-            whole = [r for r in rows if r["created_at"] > rows[-1]["created_at"]]
-        urls = list(dict.fromkeys(r["url"] for r in whole))
+        urls = list(dict.fromkeys(r["url"] for r in rows))
         # A wider window repeats the narrower one; each url is checked once.
         unchecked = [url for url in urls if url not in checked]
         if unchecked:
