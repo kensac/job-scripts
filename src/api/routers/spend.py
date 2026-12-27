@@ -282,7 +282,11 @@ def spend_calls(
         totals=totals,
         window_days=days,
         filters=params_.applied(
-            purpose=params_.csv(purpose), model=params_.csv(model), user=scoping.echo(ids)
+            purpose=[purpose] if purpose else [],
+            model=[model] if model else [],
+            batched=[str(batched).lower()] if batched is not None else [],
+            unpriced=[str(unpriced).lower()] if unpriced is not None else [],
+            user=scoping.echo(ids),
         ),
         filterable=["purpose", "model", "batched", "unpriced", "user"],
     )
