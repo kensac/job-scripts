@@ -333,17 +333,23 @@ export default function QueuePage() {
     bumpTick()
     if (list.status !== 'ready') return
     list.update((prev) => {
+      const existing = prev.find((r) => r.id === t.id)
+      // The API's task event names no worker (api.events
+      // TASK_EVENT_COLUMNS), so a loaded row keeps the one it was read
+      // with. A task not loaded has none to match a worker filter by.
+      const taskWorker = t.worker ?? existing?.worker ?? null
       const matchesFilter =
         (status.length === 0 || status.includes(t.status)) &&
         (kind.length === 0 || kind.includes(t.kind)) &&
         // The source filter too, or with one board selected the rest of the
         // fleet's events would prepend as though the server sent them.
         (source.length === 0 || source.includes(t.source ?? '')) &&
-        (worker.length === 0 || worker.includes(t.worker ?? ''))
+        (worker.length === 0 || worker.includes(taskWorker ?? '')) &&
+        (user.length === 0 || user.includes(String(t.user_id)))
       const row: QueueTask = {
         id: t.id,
         kind: t.kind,
-        worker: t.worker ?? null,
+        worker: taskWorker,
         payload: t.source ? { source: t.source } : null,
         status: t.status,
         attempts: t.attempts,
@@ -353,7 +359,6 @@ export default function QueuePage() {
         started_at: t.started_at,
         finished_at: t.finished_at,
       }
-      const existing = prev.find((r) => r.id === t.id)
       // Merge, never replace: the event carries at most a source, while
       // the loaded payload holds fields like parent_id that the chunk
       // grouping is built from. Overwriting it made a chunk row jump out

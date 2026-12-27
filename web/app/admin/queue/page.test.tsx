@@ -23,8 +23,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/queue',
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
 }))
+const feed = vi.hoisted(() => ({ data: null as unknown }))
 vi.mock('@/hooks/useLiveFeed', () => ({
-  useLiveFeed: () => ({ data: null, state: 'idle', gaps: 0 }),
+  useLiveFeed: () => ({ data: feed.data, state: 'idle', gaps: 0 }),
 }))
 vi.mock('../ui/views', () => ({ ViewBar: () => null }))
 
@@ -129,5 +130,82 @@ describe('queue summary drill-down', () => {
     navigation.query = 'status=all'
     await dom.render(<QueuePage />)
     expect(taskStatus()).toBeNull()
+  })
+})
+
+describe('queue live task events', () => {
+  const dom = domTest()
+  // What the API's task event carries: no worker (api.events).
+  const taskEvent = (id: number, userId: number | null) => ({
+    type: 'task',
+    task: {
+      id,
+      kind: 'ingest',
+      status: 'running',
+      attempts: 1,
+      progress: { done: 3, total: 17 },
+      error: null,
+      source: null,
+      user_id: userId,
+      created_at: '2026-12-13T10:00:00Z',
+      started_at: '2026-12-13T10:05:00Z',
+      finished_at: null,
+    },
+  })
+  const loaded = {
+    id: 41,
+    kind: 'ingest',
+    worker: 'worker-a',
+    payload: { user_id: 7 },
+    status: 'running',
+    attempts: 1,
+    progress: null,
+    error: null,
+    created_at: '2026-12-13T10:00:00Z',
+    started_at: '2026-12-13T10:05:00Z',
+    finished_at: null,
+  }
+  const deliver = async (query: string, event: unknown) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            nodes: [loaded],
+            page_info: { end_cursor: null, has_next_page: false },
+            summary,
+            names: [],
+          }),
+        }),
+      ),
+    )
+    feed.data = null
+    navigation.query = query
+    await dom.render(<QueuePage />)
+    feed.data = event
+    await dom.render(<QueuePage />)
+    feed.data = null
+  }
+  const row = (id: number) =>
+    document.querySelector(`input[aria-label="Select task ${id}"]`)
+  const workerCells = () =>
+    Array.from(document.querySelectorAll('td')).filter(
+      (td) => td.textContent === 'worker-a',
+    )
+
+  it('keeps a loaded row and its worker under a worker filter', async () => {
+    await deliver('worker=worker-a', taskEvent(41, 7))
+    expect(row(41)).not.toBeNull()
+    expect(workerCells()).toHaveLength(1)
+    expect(dom.text()).toContain('3/17')
+  })
+
+  it('lists only the selected users under a user filter', async () => {
+    await deliver('user=7', taskEvent(42, 8))
+    expect(row(42)).toBeNull()
+    await deliver('user=7', taskEvent(43, 7))
+    expect(row(43)).not.toBeNull()
   })
 })
