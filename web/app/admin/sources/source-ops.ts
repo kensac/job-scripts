@@ -40,7 +40,7 @@ export interface LastPull {
   error?: string | null
 }
 
-/** The newest ingest per source, failure reason included, as the API computes
+/** The last finished pull per source, failure reason included, as the API computes
  *  it for every row of GET /admin/sources. */
 export function lastPullOf(s: AdminSource): LastPull | undefined {
   if (!s.last_ingest_status && !s.last_ingest_at) return undefined

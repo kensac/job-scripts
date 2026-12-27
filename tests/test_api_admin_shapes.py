@@ -67,6 +67,8 @@ def test_sources_has_a_names_shape_a_counts_shape_and_the_full_list(client, admi
         ("old", "done", 30, None),
         ("broken", "done", 1, None),
         ("broken", "failed", 2, "HTTP 403"),
+        ("fresh", "pending", None, None),
+        ("broken", "running", None, None),
         ("dormant", "failed", 1, "ignored, inactive"),
     ):
         task = make_task("ingest_source", {"source": name}, status=status)
@@ -82,13 +84,17 @@ def test_sources_has_a_names_shape_a_counts_shape_and_the_full_list(client, admi
     assert counts["sources"] >= 5 and counts["active"] == counts["sources"] - 1
     assert counts["by_kind"]["greenhouse"] == 1
     assert counts["bundles"] >= 1
-    # The latest pull decides, by id: acme recovered, broken failed last.
+    # The latest finished pull decides, by id: acme recovered, broken failed
+    # last, and a pull in flight takes neither fresh's nor broken's outcome.
     assert counts["pulled_ok_24h"] == 2
     assert counts["stale"] == counts["active"] - 3
     assert [(p["name"], p["error"]) for p in counts["failing"]] == [("broken", "HTTP 403")]
 
     full = client.get("/v1/admin/sources", headers=admin_headers).json()
     assert "jobs" in full["sources"][0]
+    broken = next(s for s in full["sources"] if s["name"] == "broken")
+    assert (broken["last_ingest_status"], broken["last_ingest_error"]) == ("failed", "HTTP 403")
+    assert broken["last_ingest_at"] is not None and broken["task"]["status"] == "running"
 
 
 def test_digest_unsubscribe_accepts_post(client, user_headers):

@@ -150,7 +150,9 @@ one transaction, boards locked first.
 `api.routers.source_admin` assembles the routes in
 `api.routers.source_management` in this order: listing, starter catalog,
 catalog writes, bulk switches and title screening. `listing.py` owns the
-names, counts and full ledger shapes. `catalog.py` and `bulk_switch.py` parse
+names, counts and full ledger shapes. A source's last pull there is its last
+finished one (`done` or `failed`); one queued or running is the row's `task`.
+`catalog.py` and `bulk_switch.py` parse
 a request and call `api.sources.catalog`. `title_screening.py` previews a
 candidate against current catalog and screened listings and reads screened
 rows. Keep source format derived from the listings URL, not stored as another

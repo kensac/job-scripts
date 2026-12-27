@@ -456,6 +456,11 @@ export function SourcesTab({ ledger }: { ledger: SourceLedger }) {
                   }
                   const s = item.s
                   const lp = lastPullOf(s)
+                  const inFlight = s.task && (
+                    <Tag tone={s.task.status === 'running' ? 'live' : 'quiet'}>
+                      {s.task.status}
+                    </Tag>
+                  )
                   return (
                     <Tr
                       key={s.name}
@@ -542,15 +547,13 @@ export function SourcesTab({ ledger }: { ledger: SourceLedger }) {
                       <Td nowrap>
                         {lp ? (
                           <span className="flex items-center gap-1.5">
+                            {inFlight}
                             <Tag
                               tone={
-                                lp.status === 'failed'
-                                  ? isRecent(lp.finished_at)
-                                    ? 'danger'
-                                    : 'quiet'
-                                  : lp.status === 'running'
-                                    ? 'live'
-                                    : 'quiet'
+                                lp.status === 'failed' &&
+                                isRecent(lp.finished_at)
+                                  ? 'danger'
+                                  : 'quiet'
                               }
                             >
                               {lp.status}
@@ -585,7 +588,7 @@ export function SourcesTab({ ledger }: { ledger: SourceLedger }) {
                             )}
                           </span>
                         ) : (
-                          <span className="text-xs text-[var(--x-ash)]"></span>
+                          inFlight
                         )}
                       </Td>
                       <RowChevron />
