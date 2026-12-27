@@ -16,7 +16,7 @@ from typing import Any
 
 from api import db, embedding_settings
 from api.board import criteria, eligibility
-from core import catalog, recommendations
+from core import catalog, recommendations, taste
 from core.verdicts import reads
 
 # The latest answer of one of the person's enabled filters (`ef`) for `j`.
@@ -82,17 +82,27 @@ def _fold(vectors: Any, identities: list[recommendations.JobIdentity]) -> list[i
 def compute(user_id: int, run_id: int, window_days: int) -> dict[str, int]:
     """Rank the person's pool with their latest taste model, fold copies,
     and replace their stored ranking with it; what was stored. Nothing is
-    stored before they have a model."""
+    stored before they have a model. A pool that is now empty replaces the
+    ranking too: the stored rows passed conditions that no longer hold."""
     import numpy as np
 
     rows = db.query(
         recommendations.pool_sql(GATE, KEPT), {**params(user_id), "window_days": window_days}
     )
-    if not rows:
-        return {"postings": 0, "rows": 0}
-    copy_of = _fold(
-        np.array([r["embedding"] for r in rows], dtype=np.float32),
-        [recommendations.JobIdentity.of_row(r) for r in rows],
+    if rows:
+        model_id = rows[0]["model_id"]
+    else:
+        model = db.query_one(taste.latest_sql(), params(user_id))
+        if model is None:
+            return {"postings": 0, "rows": 0}
+        model_id = model["id"]
+    copy_of = (
+        _fold(
+            np.array([r["embedding"] for r in rows], dtype=np.float32),
+            [recommendations.JobIdentity.of_row(r) for r in rows],
+        )
+        if rows
+        else []
     )
     ids = [r["id"] for r in rows]
     with db.transaction():
@@ -118,7 +128,7 @@ def compute(user_id: int, run_id: int, window_days: int) -> dict[str, int]:
             "VALUES (%s, %s, %s, %s) ON CONFLICT (user_id) DO UPDATE SET "
             "run_id = EXCLUDED.run_id, model_id = EXCLUDED.model_id, "
             "postings = EXCLUDED.postings, computed_at = now()",
-            (user_id, run_id, rows[0]["model_id"], len(rows)),
+            (user_id, run_id, model_id, len(rows)),
         )
     return {"postings": len(rows), "rows": sum(c is None for c in copy_of)}
 
