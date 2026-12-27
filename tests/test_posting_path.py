@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import psycopg
+
 from api import db
 from api.posting_path import assembly as path_assembly
 from core import catalog
@@ -12,7 +14,13 @@ from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
 from tests.factories.jobs import make_job, make_ready_job
 from tests.factories.sources import make_source
-from tests.factories.users import make_board_row, make_filter, subscribe, user_id_for_subject
+from tests.factories.users import (
+    make_board_row,
+    make_filter,
+    make_user,
+    subscribe,
+    user_id_for_subject,
+)
 from tests.factories.verdicts import make_verdict
 from tests.verification_support import published_board_for_source
 
@@ -167,6 +175,31 @@ def test_a_person_sees_their_filter_reject_it_and_why_it_is_off_their_board(clie
     assert verdict["filter_id"] == filter_id and "needs 5 years" in verdict["detail"]
     assert any(c["kind"] == "board" for c in body["consumers"])
     assert all(c["kind"] != "managed_board" for c in body["consumers"]), "boards are admin-only"
+
+
+def test_a_persons_criteria_are_read_once_for_all_their_filters(monkeypatch):
+    uid = make_user()
+    source = make_source("path-src-two-filters")
+    subscribe(uid, source)
+    make_filter(uid, prompt="must be a backend role")
+    make_filter(uid, prompt="must be remote")
+    job_id, _ = make_ready_job(source=source)
+    statements: list[str] = []
+    execute = psycopg.Cursor.execute
+
+    def recording(cursor, query, *args, **kwargs):
+        statements.append(str(query))
+        return execute(cursor, query, *args, **kwargs)
+
+    monkeypatch.setattr(psycopg.Cursor, "execute", recording)
+
+    path = path_assembly.for_user(job_id, uid)
+
+    assert path is not None
+    filters = [c for c in path.consumers if c.kind == "filter"]
+    assert len(filters) == 2
+    assert all(_stages(c)["criteria"].outcome == "passed" for c in filters)
+    assert sum("AS posted_after" in s for s in statements) == 1
 
 
 def test_a_person_cannot_read_the_path_of_a_posting_they_cannot_see(

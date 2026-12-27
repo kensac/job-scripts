@@ -89,6 +89,12 @@ def _managed_board_path(
 def _filter_paths(
     job: dict[str, Any], user_id: int, gate: VolumeGate, owner: str | None
 ) -> list[ConsumerPath]:
+    filters = db.query(
+        "SELECT id, name, prompt_hash FROM user_filters WHERE user_id = %s AND enabled ORDER BY id",
+        (user_id,),
+    )
+    if not filters:
+        return []
     settings = user_settings.criteria(user_id)
     subscribed = job["uploaded_by"] == user_id or bool(
         db.query_one(
@@ -97,25 +103,21 @@ def _filter_paths(
         )
     )
     bypass = settings.bypass_sponsorship_filter
+    # The source and the criteria are the person's, not a filter's, so every
+    # filter's path opens with the one step, read once.
+    if subscribed:
+        first = _criteria_step(job, board_criteria.params({"criteria": settings.criteria}))
+    else:
+        first = PathStep(
+            stage="source",
+            outcome="failed",
+            label="Not from a source you follow",
+            basis="evaluated_now",
+        )
     paths = []
-    for f in db.query(
-        "SELECT id, name, prompt_hash FROM user_filters WHERE user_id = %s AND enabled ORDER BY id",
-        (user_id,),
-    ):
-        steps: list[PathStep] = []
-        if not subscribed:
-            steps.append(
-                PathStep(
-                    stage="source",
-                    outcome="failed",
-                    label="Not from a source you follow",
-                    basis="evaluated_now",
-                )
-            )
-        else:
-            steps.append(
-                _criteria_step(job, board_criteria.params({"criteria": settings.criteria}))
-            )
+    for f in filters:
+        steps: list[PathStep] = [first]
+        if subscribed:
             if volume := _volume_step(job, gate, f["prompt_hash"]):
                 steps.append(volume)
             if review := _screen_step(job, f["prompt_hash"]):
