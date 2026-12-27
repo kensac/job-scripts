@@ -44,3 +44,4 @@ def test_the_files_a_thing_needs_to_load_are_tracked():
     assert not missing, f"present on disk but not tracked (a .gitignore rule ate it): {missing}"
     absent = [f for f in MUST_BE_TRACKED if not (ROOT / f).exists()]
     assert not absent, f"listed as required but not in the repository: {absent}"
+# A scoped CI run.
