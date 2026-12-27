@@ -67,7 +67,7 @@ export function getPublicJobLists(): Promise<PublicJobListIndex> {
 export function getPublicJobList(
   slug: string,
   opts: {
-    limit?: number
+    limit: number
     sort?: string
     dir?: string
     q?: string
@@ -80,9 +80,9 @@ export function getPublicJobList(
     hide_restricted?: string
     with_facets?: string
     picks?: Partial<Record<(typeof PICK_PARAMS)[number], string[]>>
-  } = {},
+  },
 ): Promise<PublicJobList> {
-  const params = new URLSearchParams({ limit: String(opts.limit ?? 50) })
+  const params = new URLSearchParams({ limit: String(opts.limit) })
   // Only what was actually asked for: sending the API's own defaults back
   // to it makes every view look like an explicit choice, and it changes
   // the ETag, which is keyed on the query.
