@@ -186,9 +186,9 @@ class TestOneShape:
             statements.append(str(query))
             return execute(cursor, query, *args, **kwargs)
 
-        _put(client, admin_headers, "comp", model="gpt-5-nano")
+        _put(client, admin_headers, "requirements", model="gpt-5-nano")
         monkeypatch.setattr(psycopg.Cursor, "execute", recording)
-        assert _get(client, admin_headers, "comp")["override"] == "gpt-5-nano"
+        assert _get(client, admin_headers)["override"] == "gpt-5-nano"
         assert len([s for s in statements if "task_model_overrides" in s]) == 1
 
 
