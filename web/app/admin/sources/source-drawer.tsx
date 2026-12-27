@@ -273,13 +273,8 @@ export function SourceDrawer({
                 {src.subscribers} subscriber{src.subscribers === 1 ? '' : 's'}
               </span>
             )}
-            {lastPull && (
-              <span>
-                last pull{' '}
-                {lastPull.finished_at
-                  ? fmtDateTime(lastPull.finished_at)
-                  : 'in progress'}
-              </span>
+            {lastPull?.finished_at && (
+              <span>last pull {fmtDateTime(lastPull.finished_at)}</span>
             )}
           </div>
         )}
