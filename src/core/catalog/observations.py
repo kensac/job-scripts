@@ -296,11 +296,14 @@ def _gone_since_seen(
     conn: Any, last_kind_of_unlisted: dict[int, str], absence: str
 ) -> list[tuple[str, int, str]]:
     """`absence` rows for the postings this pull did not list whose last
-    observation said the source listed them (admitted or filtered)."""
+    observation neither closed them nor already said the same.
+
+    A source that was an aggregator and is authoritative now has `not_listed`
+    rows its pull must close: `not_listed` keeps a posting available."""
     gone_job_ids = [
         job_id
         for job_id, previous_kind in last_kind_of_unlisted.items()
-        if previous_kind in _ADMITTED or previous_kind == "filtered"
+        if previous_kind not in ("unlisted", absence)
     ]
     if not gone_job_ids:
         return []
