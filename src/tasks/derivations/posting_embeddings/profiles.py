@@ -17,6 +17,7 @@ from datetime import datetime
 from api import db
 from core.derivations import company_text
 from core.derivations.text_process import TextProcess
+from core.page_fetches import CONTENT_LATERAL, MIN_CONTENT_CHARS
 from tasks.derivations.posting_embeddings.texts import in_text_process, readable
 from tasks.runtime import set_progress
 
@@ -27,7 +28,7 @@ _PROFILE_BATCH = 25
 
 # The newest posting with page text of each distinct title, up to `titles` per
 # company, with that page's text reference.
-_SAMPLES = """
+_SAMPLES = f"""
     SELECT s.k, s.company, s.title, s.url, q.input_content, q.content_ref FROM (
         SELECT k, company, title, url,
                row_number() OVER (PARTITION BY k ORDER BY id DESC) AS n
@@ -36,14 +37,12 @@ _SAMPLES = """
                    lower(btrim(j.company)) AS k, j.company, j.title, j.url, j.id
             FROM jobs j
             WHERE lower(btrim(j.company)) = ANY(%(stale)s)
-              AND EXISTS (SELECT 1 FROM page_texts q WHERE q.url = j.url AND q.chars > 200)
+              AND EXISTS (SELECT 1 FROM page_texts q
+                          WHERE q.url = j.url AND q.chars > {MIN_CONTENT_CHARS})
             ORDER BY lower(btrim(j.company)), lower(btrim(j.title)), j.id DESC
         ) newest_per_title
     ) s
-    CROSS JOIN LATERAL (
-        SELECT q.input_content, q.content_ref FROM page_texts q
-        WHERE q.url = s.url AND q.chars > 200 ORDER BY q.id DESC LIMIT 1
-    ) q
+    {CONTENT_LATERAL.format(url="s.url", columns="input_content, content_ref")}
     WHERE s.n <= %(titles)s
 """
 
