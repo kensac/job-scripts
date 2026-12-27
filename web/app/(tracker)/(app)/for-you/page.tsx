@@ -530,18 +530,16 @@ export default function ForYouPage() {
   const applied = appliedStatus(statuses)
   const notForMe = notForMeStatus(statuses)
 
-  const { update } = list
+  const { update, nodes } = list
   const drop = useCallback(
     (jobId: number) => {
-      let dropped = false
-      update((nodes) => {
-        const next = nodes.filter((n) => n.job_id !== jobId)
-        dropped = next.length !== nodes.length
-        return next
-      })
-      if (dropped) remove()
+      // Read from the rendered rows, not from a flag set inside the
+      // updater: React may run an updater after this function returns.
+      if (!nodes.some((n) => n.job_id === jobId)) return
+      update((rows) => rows.filter((n) => n.job_id !== jobId))
+      remove()
     },
-    [update, remove],
+    [nodes, update, remove],
   )
 
   const toggleIn = (
