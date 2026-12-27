@@ -59,10 +59,7 @@ export default function PresetsPage() {
   const [formOpen, setFormOpen] = useState(false)
 
   const load = useCallback(() => {
-    // requests=0: this page needs the presets alone, and was fetching
-    // the whole requests inbox to get them (the sources page's waste,
-    // mirrored).
-    fetch(`${BASE_PATH}/admin/api/catalog?requests=0`, { cache: 'no-store' })
+    fetch(`${BASE_PATH}/admin/api/catalog`, { cache: 'no-store' })
       .then((r) =>
         r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
       )
