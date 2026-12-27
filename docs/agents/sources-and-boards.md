@@ -193,6 +193,12 @@ the index to its end (2,002 of 2,002), and keeps the first page's count only as
 the check. Before trusting an offset, pull a board twice and count distinct
 urls against the stated total.
 
+**An offset walk is held to distinct postings, not rows.** A posting opened
+mid-pull moves every later row down one, so the walk reads one row twice,
+reaches the stated count in rows and never sees the last. A reader keys what
+it read by url and raises `PartialPull` when it holds fewer than the first
+page's count (`read_oracle`, `read_smartrecruiters`, and the readers since).
+
 **A refusal inside a 200 fails the pull.** A GraphQL endpoint answers a bad
 request with HTTP 200, `errors` and no data; Goldman's roleSearch does so for a
 `pageSize` above 250. Read as a page, that is an empty board. `read_goldman`

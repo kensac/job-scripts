@@ -33,7 +33,7 @@ def read_oracle(url: str, company: str) -> list[JobPosting]:
     site = (parse_qs(parsed.query).get("siteNumber") or ["CX_1"])[0]
     endpoint = urlunparse(parsed._replace(query="", fragment=""))
     base = f"https://{parsed.netloc}/hcmUI/CandidateExperience/en/sites/{site}/job/"
-    out: list[JobPosting] = []
+    seen: dict[str, JobPosting] = {}
     offset = 0
     total: int | None = None
     while True:
@@ -62,7 +62,7 @@ def read_oracle(url: str, company: str) -> list[JobPosting]:
                 raw=j,
             )
             if p:
-                out.append(p)
+                seen[p.url] = p
         if total is None:
             total = int(items[0].get("TotalJobsCount") or 0)
         offset += len(page)
@@ -70,10 +70,14 @@ def read_oracle(url: str, company: str) -> list[JobPosting]:
             # Oracle serves at most 10,000 rows of a search: past that the
             # page is empty and the count reads 0 (AutoZone listed 10,788,
             # Marriott 12,979, on 2026-10-05). The newest 10,000 arrive, by
-            # the sort above, and the rest are unseen, not closed.
-            if offset < total:
-                raise PartialPull(out)
-            return out
+            # the sort above, and the rest are unseen, not closed. Nor is the
+            # row a requisition posted mid-pull pushes past the count: the
+            # walk reads another row twice in its place, so the count is of
+            # distinct postings, not rows.
+            postings = list(seen.values())
+            if len(postings) < total:
+                raise PartialPull(postings)
+            return postings
 
 
 ORACLE_DOMAIN = "oraclecloud.com"

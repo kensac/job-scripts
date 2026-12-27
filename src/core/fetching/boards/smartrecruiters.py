@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 from core.fetching.boards.common import (
     Board,
+    PartialPull,
     iso_posted_timestamp,
     location_label,
     paced_get,
@@ -25,8 +26,12 @@ def read_smartrecruiters(url: str, company: str) -> list[JobPosting]:
 
     Names the company on every row. The posting's text is one more call per
     row, which the resolver in core/fetching/ats/ makes when text is needed.
+    Pages are read by offset, so a posting opened or closed mid-pull moves
+    the rows under the walk; a pull holding fewer distinct postings than the
+    first page's `totalFound` is partial.
     """
-    out: list[JobPosting] = []
+    seen: dict[str, JobPosting] = {}
+    stated: int | None = None
     offset = 0
     while True:
         resp = paced_get(
@@ -49,10 +54,16 @@ def read_smartrecruiters(url: str, company: str) -> list[JobPosting]:
                 raw=j,
             )
             if p:
-                out.append(p)
+                seen[p.url] = p
+        if stated is None:
+            stated = int(data.get("totalFound") or 0)
         offset += len(page)
-        if not page or offset >= int(data.get("totalFound") or 0):
-            return out
+        if not page or offset >= stated:
+            break
+    postings = list(seen.values())
+    if len(postings) < stated:
+        raise PartialPull(postings)
+    return postings
 
 
 SMARTRECRUITERS_API = "api.smartrecruiters.com"

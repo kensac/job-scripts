@@ -85,6 +85,27 @@ def test_an_oracle_search_past_its_window_is_a_partial_pull(monkeypatch):
     assert [p.title for p in raised.value.postings] == ["Role 0", "Role 1"]
 
 
+def test_an_oracle_walk_that_reads_a_row_twice_is_a_partial_pull(monkeypatch):
+    """Newest first, a requisition posted mid-pull moves every row down one:
+    the walk reads the second row again where the third was, reaches the
+    count in rows, and never sees the third."""
+
+    def get(url, **kw):
+        offset = int(url.split("offset=")[1].split(",")[0])
+        ids = {0: ["1", "2"], 2: ["2"]}[offset]
+        rows = [{"Id": i, "Title": f"Role {i}", "PrimaryLocation": "US"} for i in ids]
+        return _Resp({"items": [{"TotalJobsCount": 3, "requisitionList": rows}]})
+
+    monkeypatch.setattr(client.session, "get", get)
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(
+            "https://x.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/"
+            "recruitingCEJobRequisitions?siteNumber=CX_1",
+            "Acme",
+        )
+    assert [p.title for p in raised.value.postings] == ["Role 1", "Role 2"]
+
+
 # The <base> of Carnival's careers site, 2026-12-14: its URL names the site
 # CORP, the tenant's own name for site number CX_4001.
 _CARNIVAL = "https://eicl.fa.em5.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CORP"
