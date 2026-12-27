@@ -107,7 +107,7 @@ export function SpendSparkline({
           ))}
           {days.map((d, i) => {
             const total = sum(d)
-            const h = Math.max(total > 0 ? 2 : 0, (total / max) * (H - 4))
+            const h = Math.max(total > 0 ? 2 : 0, (total / max) * H)
             const hOwner = total > 0 ? (d.owner / total) * h : 0
             const hUnknown = total > 0 ? (d.unknown / total) * h : 0
             return (
