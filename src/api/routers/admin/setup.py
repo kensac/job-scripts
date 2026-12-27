@@ -331,8 +331,7 @@ def _mailbox(user_id: int) -> SetupItem:
 
 def _extension(user_id: int) -> SetupItem:
     row = db.query_one(
-        "SELECT count(*) AS n, count(last_used_at) AS used FROM access_tokens "
-        "WHERE user_id = %s AND revoked_at IS NULL",
+        "SELECT count(*) AS n FROM access_tokens WHERE user_id = %s AND revoked_at IS NULL",
         (user_id,),
     )
     tokens = int(row["n"]) if row else 0
