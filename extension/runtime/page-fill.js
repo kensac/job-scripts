@@ -8,6 +8,14 @@ const PAGE_CHANGE_POLL_MS = 250;
 const PAGE_CHANGE_POLLS = 40;
 // The panel names at most this many of the fields the form refused.
 const REFUSALS_SHOWN = 6;
+// The suggest route's bound on a hint (SuggestField in
+// src/api/routers/apply_routes/suggestions.py). A hint is a saved answer of
+// any length, and one over the bound is a 422 that leaves every field of the
+// call unanswered.
+const HINT_MAX = 200;
+
+/** One resolved entry as the suggest route takes it. */
+export const suggestField = (e) => ({ key: e.key, label: e.label || e.key, kind: e.kind, options: e.options, hint: e.hint?.slice(0, HINT_MAX) });
 
 // One page of autofill: confirm the server allows it, resolve every field,
 // fill, ask the model for what is still blank, and decide whether to advance.
