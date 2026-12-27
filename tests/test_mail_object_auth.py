@@ -59,16 +59,13 @@ def mine(client):
     return headers, uid, app["id"]
 
 
-def test_reattach_refuses_a_match_from_another_application(mine):
+def test_reattach_refuses_a_match_from_another_application(mine, client):
     """Owning the application says nothing about owning the MATCH. Without the
     binding, the other user's message_id is appended to an application the
     caller does own - which puts that message's subject and body on the
     caller's pipeline page."""
     headers, _uid, my_app = mine
     _their_app, their_match, _their_event = _other_user_application()
-    client = pytest.importorskip("fastapi.testclient").TestClient(
-        __import__("api.app", fromlist=["app"]).app
-    )
 
     resp = client.post(
         f"/v1/user/pipeline/{my_app}/matches/{their_match}/reattach",
@@ -84,15 +81,12 @@ def test_reattach_refuses_a_match_from_another_application(mine):
     assert leaked["c"] == 0, "another user's message must not be attachable"
 
 
-def test_answering_a_suggestion_refuses_an_event_from_elsewhere(mine):
+def test_answering_a_suggestion_refuses_an_event_from_elsewhere(mine, client):
     """The suggestion list joins event -> message -> match -> application. The
     answer endpoint has to require the same relationship, or another user's
     event decides which status this application moves to."""
     headers, _uid, my_app = mine
     _their_app, _their_match, their_event = _other_user_application()
-    client = pytest.importorskip("fastapi.testclient").TestClient(
-        __import__("api.app", fromlist=["app"]).app
-    )
 
     resp = client.post(
         f"/v1/user/suggestions/{my_app}/{their_event}",
