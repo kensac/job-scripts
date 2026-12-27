@@ -301,6 +301,17 @@ _USAGE_COLUMNS = (
     "cost_usd",
 )
 
+# An answer's share of its call, as select-list columns for a query that has
+# the answer as `q`, its call as `m` and the call's first answer as
+# `c.first_id`: the call's numbers on the first answer naming it, zeros on
+# its siblings, none on an answer naming no call. A sibling's cost is NULL
+# where the call's is, so an unpriced call is unpriced on every answer.
+USAGE_SHARES = ",\n".join(
+    f"CASE WHEN q.model_call_id IS NULL THEN NULL WHEN q.id = c.first_id THEN m.{c} "
+    f"ELSE {'m.cost_usd * 0' if c == 'cost_usd' else '0'} END AS {c}"
+    for c in _USAGE_COLUMNS
+)
+
 
 def answers_with_usage(scope: str) -> str:
     """The answers `scope` selects (a predicate over ai_queries `q`), each with
@@ -317,15 +328,10 @@ def answers_with_usage(scope: str) -> str:
     The aggregate spans every answer, not only the scope: a custom answer
     whose closed sibling falls outside the scope is still a sibling.
     """
-    usage = ",\n".join(
-        f"CASE WHEN q.model_call_id IS NULL THEN NULL WHEN q.id = c.first_id THEN m.{c} "
-        f"ELSE {'m.cost_usd * 0' if c == 'cost_usd' else '0'} END AS {c}"
-        for c in _USAGE_COLUMNS
-    )
     return f"""(
         SELECT q.id, q.created_at, q.config_name, q.url, q.check_type, q.status, q.model,
                q.prompt_hash, q.filter_name, q.batch_id,
-               {usage}
+               {USAGE_SHARES}
         FROM ai_queries q
         LEFT JOIN model_calls m ON m.id = q.model_call_id
         LEFT JOIN (
