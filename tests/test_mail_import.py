@@ -194,6 +194,7 @@ def test_nul_bytes_are_stripped_from_every_text_field(tmp_path):
     text = (
         "From b@x Mon Sep  1 10:00:00 2026\n"
         "From: Bad\x00Name <no-reply\x00@greenhouse.io>\n"
+        "To: me\x00@x.test\n"
         "Subject: Your\x00application\n"
         "Message-ID: <nul\x001@x>\n"
         "Date: Mon, 1 Sep 2026 10:00:00 +0000\n"
@@ -203,17 +204,12 @@ def test_nul_bytes_are_stripped_from_every_text_field(tmp_path):
     p = tmp_path / "nul.mbox"
     p.write_text(text)
     msg = next(iter(read_mbox(p)))
+    assert msg.provider_message_id == "<nul1@x>"
     assert msg.subject == "Yourapplication"
+    assert msg.from_email == "no-reply@greenhouse.io"
+    assert msg.from_name == "BadName"
+    assert msg.to_emails == ["me@x.test"]
     assert msg.body_text == "Thanks for applying."
-    for value in (
-        msg.provider_message_id,
-        msg.subject,
-        msg.from_email,
-        msg.from_name,
-        msg.body_text,
-        *msg.to_emails,
-    ):
-        assert value is None or "\x00" not in value
 
 
 def test_a_field_that_is_only_nul_becomes_none(tmp_path):
