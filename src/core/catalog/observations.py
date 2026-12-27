@@ -46,10 +46,6 @@ LISTED_NOW: LiteralString = (
 # The kinds that say a source lists the posting and its title pattern kept it.
 _ADMITTED = frozenset({"appeared", "reappeared"})
 
-# The kinds after which a source can still say a posting is gone: it listed
-# the posting, or left it out of a pull that closed nothing.
-_NOT_CLOSED = _ADMITTED | {"filtered", "not_listed"}
-
 # Synthetic source name for admin corrections; no row in `sources` uses it.
 CORRECTION_SOURCE = "admin"
 
@@ -300,18 +296,14 @@ def _gone_since_seen(
     conn: Any, last_kind_of_unlisted: dict[int, str], absence: str
 ) -> list[tuple[str, int, str]]:
     """`absence` rows for the postings this pull did not list whose last
-    observation said something else and closed nothing (_NOT_CLOSED).
+    observation neither closed them nor already said the same.
 
-    `not_listed` is among them for a pull whose absence is `unlisted`: a
-    source that was an aggregator when it left the posting out and is
-    authoritative now (its format was found to list every opening, or its
-    listings URL moved to one that does). `not_listed` keeps a posting
-    available (AVAILABLE), so without the closure it stayed available for as
-    long as the source left it out."""
+    A source that was an aggregator and is authoritative now has `not_listed`
+    rows its pull must close: `not_listed` keeps a posting available."""
     gone_job_ids = [
         job_id
         for job_id, previous_kind in last_kind_of_unlisted.items()
-        if previous_kind in _NOT_CLOSED and previous_kind != absence
+        if previous_kind not in ("unlisted", absence)
     ]
     if not gone_job_ids:
         return []
