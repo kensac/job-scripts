@@ -139,13 +139,7 @@ _SCHEMA = StructuredOutputSpec(
 )
 
 
-def _rates(
-    rate_in: str,
-    rate_out: str,
-    rate_cached_in: str,
-    *,
-    cache_write_multiplier: str = "1",
-) -> Rates:
+def _rates(rate_in: str, rate_out: str, rate_cached_in: str) -> Rates:
     return Rates(
         tiers=(
             Tier(
@@ -153,7 +147,7 @@ def _rates(
                 Decimal(rate_in),
                 Decimal(rate_out),
                 Decimal(rate_cached_in),
-                Decimal(rate_in) * Decimal(cache_write_multiplier),
+                Decimal(rate_in),
             ),
         ),
         batch_rate=Decimal("0.5"),
