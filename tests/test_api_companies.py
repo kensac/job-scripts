@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from api import db, signals
 from api.companies.queries import OPEN_MIN_CHECKED
+from api.connections import cursor_for
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -319,6 +320,18 @@ def test_a_cursor_from_another_query_is_refused(client, admin_headers):
         headers=admin_headers,
     )
     assert page["nodes"] and other.status_code == 400
+
+
+def test_a_cursor_whose_position_is_not_this_sorts_is_refused(client, admin_headers):
+    make_job(source="s", company="Acme", title="a")
+    query = {"q": "", "applied": False, "has_comp": False, "repost": False}
+    for sort, value in (("company_name", 1), ("total_postings_seen", "x"), ("applications", None)):
+        cursor = cursor_for({**query, "sort": sort, "dir": "desc"}, [value, "acme"])
+        refused = client.get(
+            ENDPOINT, params={"first": 1, "sort": sort, "after": cursor}, headers=admin_headers
+        )
+        assert refused.status_code == 400, sort
+        assert refused.json()["detail"]["code"] == "INVALID_CURSOR"
 
 
 def test_response_carries_its_caveats(client, admin_headers):
