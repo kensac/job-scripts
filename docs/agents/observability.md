@@ -488,7 +488,8 @@ over the spec's estimate from `ai_batches.est_tokens / requests`), since more
 only waits in the provider's queue.
 
 Batched work parks rather than holding a worker. Scheduled filter and draft
-work can still run live when its key/provider path does not use batches.
+work runs live only on a person's own key; on the shared key it batches or is
+refused (`tasks.batch_policy`).
 Price the actual transport with `core.pricing`, not a blanket batch discount.
 
 Filter request inputs live in `core.filters.build_custom_input`, shared by live,

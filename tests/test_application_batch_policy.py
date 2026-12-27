@@ -71,10 +71,16 @@ async def test_scheduled_draft_gate_precedes_generation_reservation(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_application_shape_is_independent_of_interactive_model(monkeypatch):
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    # The second ran live on the interactive model: the shared key batched
+    # only for a person whose interactive model was OpenAI's.
+    [("openai", "interactive-only-model"), ("anthropic", "claude-haiku-5-5")],
+)
+async def test_application_shape_is_independent_of_interactive_model(monkeypatch, provider, model):
     uid, _, _ = _setup()
     task_id = make_task("application_sweep", {"user_id": uid}, status="running")
-    cfg = model_choice.AIConfig("openai", "test", "owner", "interactive-only-model")
+    cfg = model_choice.AIConfig(provider, "test", "owner", model)
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     # The shape's writer is an Anthropic model.
@@ -86,7 +92,11 @@ async def test_application_shape_is_independent_of_interactive_model(monkeypatch
         on_event("application-batch", "submitted", {"requests": len(specs)})
         return ["application-batch"]
 
+    async def no_live(*args, **kwargs):
+        raise AssertionError("shared-key drafts ran live")
+
     monkeypatch.setattr(dispatch, "submit_batches", submit)
+    monkeypatch.setattr(live_calls, "parse", no_live)
     with pytest.raises(runtime.AwaitingBatch):
         await application.handle_application_sweep(task_id, {"user_id": uid})
     assert len(submitted) == 1 and submitted[0] != cfg.model
