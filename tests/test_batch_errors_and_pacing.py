@@ -214,6 +214,23 @@ async def test_a_submission_the_provider_refuses_fails_with_its_reason(monkeypat
         await dispatch.submit_batches([BatchSpec("one", "text")], "gpt-6-luna", "low", 256)
 
 
+@pytest.mark.asyncio
+async def test_an_answer_holding_a_raw_line_separator_is_read_as_one_record():
+    """JSON allows U+2028 and U+0085 unescaped in a string, and str.splitlines
+    breaks on both, which left the whole finished batch uncollected."""
+    text = "Build\u2028Ship\u0085Run"
+    body = {"output": [{"type": "message", "content": [{"type": "output_text", "text": text}]}]}
+    line = json.dumps(
+        {"custom_id": "u1", "response": {"status_code": 200, "body": body}}, ensure_ascii=False
+    )
+    fake = SimpleNamespace(
+        id="b-sep", status="completed", output_file_id="o1", error_file_id=None, errors=None
+    )
+    results = {"u1": BatchResult("u1")}
+    await _collect_batch(_Client(line + "\n"), fake, results)  # type: ignore[arg-type]
+    assert (results["u1"].text, results["u1"].error) == (text, None)
+
+
 LONG_URL = "https://globalhr.wd5.myworkdayjobs.com/REC_RTX_Ext_Gateway/job/" + "x" * 500
 
 

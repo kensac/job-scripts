@@ -29,7 +29,7 @@ from typing import Any
 lazy import httpx
 
 from core import needs
-from core.batch.collection import batch_errors, record_errors, stamp_batch
+from core.batch.collection import batch_errors, jsonl, record_errors, stamp_batch
 from core.batch.progress import BatchProgress
 from core.batch.specs import BatchResult, BatchSpec, wire_id
 from core.batch.transport import BatchEventHook, emit_progress, emit_submitted
@@ -336,11 +336,8 @@ async def _lines(gemini: Client, job: dict) -> list[tuple[str | None, dict]]:
     found: list[tuple[str | None, dict]] = []
     responses_file = output.get("responsesFile")
     if responses_file:
-        text = await gemini.download(responses_file)
-        for raw in text.splitlines():
-            if raw.strip():
-                line = json.loads(raw)
-                found.append((line.get("key"), line))
+        for line in jsonl(await gemini.download(responses_file)):
+            found.append((line.get("key"), line))
     inline = (output.get("inlinedResponses") or {}).get("inlinedResponses") or []
     for line in inline:
         found.append(((line.get("metadata") or {}).get("key"), line))

@@ -48,8 +48,10 @@ def _line_error(obj: dict) -> str | None:
     return str(status) if status else None
 
 
-def _jsonl(text: str) -> Iterator[dict]:
-    for line in text.splitlines():
+def jsonl(text: str) -> Iterator[dict]:
+    """Each record of a result file. Split on the newline alone: splitlines()
+    also breaks on U+2028 and U+0085, which JSON allows raw inside a string."""
+    for line in text.split("\n"):
         if line.strip():
             yield json.loads(line)
 
@@ -104,7 +106,7 @@ async def _collect_batch(
     original = _originals(results, batch.id)
     if batch.output_file_id:
         content = await client.files.content(batch.output_file_id)
-        for obj in _jsonl(content.text):
+        for obj in jsonl(content.text):
             result = _result_for(results, original(obj.get("custom_id")), create_missing)
             if result is None:
                 continue
@@ -117,7 +119,7 @@ async def _collect_batch(
     if batch.error_file_id:
         try:
             err_content = await client.files.content(batch.error_file_id)
-            for obj in _jsonl(err_content.text):
+            for obj in jsonl(err_content.text):
                 result = _result_for(results, original(obj.get("custom_id")), create_missing)
                 if result is not None and _unanswered(result):
                     result.error = _line_error(obj) or "batch error"
