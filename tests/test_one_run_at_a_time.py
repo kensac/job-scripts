@@ -143,6 +143,15 @@ def test_repeated_uploads_share_extraction_and_admin_admission(
     assert refused.json()["detail"]["task_id"] == rows[0]["id"]
 
 
+def test_an_upload_that_is_not_a_web_link_is_rejected_with_the_reason(client, user_headers):
+    response = client.post("/v1/uploads", json={"urls": ["http:/x.test/job"]}, headers=user_headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "accepted": [],
+        "rejected": [{"url": "http:/x.test/job", "error": "url has no hostname"}],
+    }
+
+
 def test_repeated_sources_are_one_manual_admission(client, admin_headers):
     make_source("single")
     response = client.post(
