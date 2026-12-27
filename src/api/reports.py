@@ -118,11 +118,12 @@ def file_report(
 
 
 def resolve_report(report_id: int, action: str, note: str) -> dict[str, Any] | None:
-    """An administrator's answer to a report, `resolved` or `dismissed`.
-    Returns its id and status, or None when there is no such report."""
+    """An administrator's answer to an open report, `resolved` or `dismissed`.
+    Only an open report takes one, as with `resolve_list_feedback`. Returns
+    its id and status, or None when no open report has this id."""
     return db.query_one(
         "UPDATE reports SET status = %s, resolution_note = %s, resolved_at = now() "
-        "WHERE id = %s RETURNING id, status",
+        "WHERE id = %s AND status = 'open' RETURNING id, status",
         (action, note or None, report_id),
     )
 
