@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import psycopg
+
 from api import db
 from api.routers.job_board import NOT_APPLIED
 from core import page_fetches
@@ -76,6 +78,20 @@ def test_a_board_page_reports_the_total_and_whether_more_follow(client, user_hea
     assert data2["total"] == 5
     assert len(data2["rows"]) == 1
     assert data2["has_more"] is False
+
+
+def test_an_empty_first_page_is_its_own_total(client, user_headers, monkeypatch):
+    statements: list[str] = []
+    execute = psycopg.Cursor.execute
+
+    def recording(cursor, query, *args, **kwargs):
+        statements.append(str(query))
+        return execute(cursor, query, *args, **kwargs)
+
+    monkeypatch.setattr(psycopg.Cursor, "execute", recording)
+    data = client.get("/v1/user/jobs", params={"with_total": "true"}, headers=user_headers).json()
+    assert data["rows"] == [] and data["total"] == 0
+    assert not [s for s in statements if "COUNT(*) AS c" in s]
 
 
 def test_job_detail_returns_content_verdicts_history(client, user_headers):

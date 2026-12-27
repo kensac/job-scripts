@@ -362,6 +362,8 @@ def _board_total(rows: list[BoardRow], filter_sql: str, params: dict) -> int | N
     """The filtered row count, from the window count the page carries."""
     if rows:
         return rows[0].total_rows
+    if not params["offset"]:
+        return 0
     # An offset past the end returns no row to carry the window count.
     row = db.query_one(visibility.FAST.format(columns="COUNT(*) AS c", extra=filter_sql), params)
     return row["c"] if row else 0
