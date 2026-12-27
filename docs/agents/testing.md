@@ -325,7 +325,10 @@ committed file.
 `e2e/` runs the compose install as a self-hoster gets it: `docker-compose.yml`
 with `e2e/compose.yml` over it, on the image built from the commit, then
 `e2e/smoke.py` through the api (`make e2e` locally, `.github/workflows/e2e.yml`
-in CI, outside the merge queue). Its stand-ins are added services, never
+in CI). CI runs it on each merge queue batch's pull request and on a push to
+main, never as a required check, and not on other pull requests: a change to
+the install itself is tried before queueing with
+`gh workflow run e2e.yml --ref <branch>`. Its stand-ins are added services, never
 settings the application grows for them: the model provider is reached through
 the OpenAI client's own `OPENAI_BASE_URL`, and the fixture board is a Jibe
 board whose listing carries each posting's text, because a posting page on a
