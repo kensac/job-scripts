@@ -85,9 +85,10 @@ def resolve_public_ips(host: str) -> list[str]:
 
 
 def resolve_public_ip(host: str) -> str:
-    """Resolves host and returns one address; raises ValueError if any resolved
+    """Resolves host and returns the first address resolve_public_ips orders,
+    so an IPv4 one when the host has any; raises ValueError if any resolved
     address is private/loopback/link-local/CGNAT/reserved."""
-    return sorted(resolve_public_ips(host))[0]
+    return resolve_public_ips(host)[0]
 
 
 def validate_public_url(url: str) -> str | None:
