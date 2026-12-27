@@ -6,7 +6,7 @@ import { createApplicationReportCapture } from "./report-capture";
 import { createSubmissionTracker } from "./submission-tracker";
 import { createApplicationReview } from "./answer-review";
 import { createApplicationContext } from "./application-context";
-import { createPageFill } from "./page-fill";
+import { createPageFill, suggestField } from "./page-fill";
 import { createOpenedFrom } from "./opened-from";
 import { createReportPanel } from "./report-panel";
 import { createPanelShell } from "./panel-shell";
@@ -474,7 +474,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       reply: api("user/apply/suggest", "POST", {
         job_id: fill.job_id,
         fill_id: fill.fill_id,
-        fields: entries.map((e) => ({ key: e.key, label: e.label || e.key, kind: e.kind, options: e.options, hint: e.hint })),
+        fields: entries.map(suggestField),
       }),
     };
   }
