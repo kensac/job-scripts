@@ -4,9 +4,10 @@ revoke one (api.accounts.access_tokens)."""
 from __future__ import annotations
 
 import datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, StringConstraints
 
 from api import db
 from api.accounts import access_tokens
@@ -21,7 +22,7 @@ router = APIRouter()
 
 
 class TokenBody(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class MintedToken(BaseModel):
@@ -58,12 +59,10 @@ def mint_token(body: TokenBody, user: AuthedUser = Depends(require_user)) -> Min
     a token cannot mint another."""
     if user.via == "token":
         raise refuse(403, "TOKEN_NOT_ALLOWED", "mint a token from a signed-in browser")
-    token_id, token = access_tokens.mint(user.id, body.name.strip())
+    token_id, token = access_tokens.mint(user.id, body.name)
     row = db.query_one("SELECT created_at FROM access_tokens WHERE id = %s", (token_id,))
     assert row is not None
-    return MintedToken(
-        id=token_id, name=body.name.strip(), token=token, created_at=row["created_at"]
-    )
+    return MintedToken(id=token_id, name=body.name, token=token, created_at=row["created_at"])
 
 
 @router.get("/auth/tokens")
