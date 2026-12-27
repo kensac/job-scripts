@@ -80,8 +80,7 @@ import fails as "fixture not found" in every run, alone or in the whole
 suite.
 
 **A row builder is imported by name from the module for what it makes.**
-`tests/factories/` holds one module per kind of row (`users`, `sources`,
-`jobs`, `verdicts`, `answers`, `tasks`, `batches`; its initializer lists
+`tests/factories/` holds one module per kind of row (its initializer lists
 them), and a test writes `from tests.factories.jobs import make_ready_job`.
 The initializer imports nothing, and no module re-exports another's
 builders, because each module reaches only the code its own builders need.
