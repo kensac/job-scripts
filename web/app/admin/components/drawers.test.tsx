@@ -3,6 +3,7 @@ import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { domTest, deferred } from '@/tests/dom'
 import { JobDrawer } from './job-drawer'
+import { MailDetailView } from './mail-detail'
 import { RowDetailDrawer } from './row-detail-drawer'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/admin' }))
@@ -85,4 +86,28 @@ describe('detail drawers', () => {
       })
     }
   }
+
+  it("mail ignores a previous message's late answer", async () => {
+    const first = deferred<Response>()
+    const second = deferred<Response>()
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise),
+    )
+    const detail = (id: number) => ({
+      message: { id, subject: `Subject ${id}`, from_email: 'a@example.com' },
+      events: [],
+      matches: [],
+      canonical_urls: [],
+    })
+    await dom.render(<MailDetailView id={1} onChanged={noop} />)
+    await dom.render(<MailDetailView id={2} onChanged={noop} />)
+    await act(async () => second.resolve(Response.json(detail(2))))
+    await act(async () => first.resolve(Response.json(detail(1))))
+    expect(dom.text()).toContain('Subject 2')
+    expect(dom.text()).not.toContain('Subject 1')
+  })
 })
