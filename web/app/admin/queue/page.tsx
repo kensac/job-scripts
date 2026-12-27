@@ -308,42 +308,32 @@ export default function QueuePage() {
     }
   }, [wantedIds])
 
-  // Live task events upsert rows in place; no polling anywhere.
-  const {
-    data: event,
-    state: subState,
-    gaps: liveGaps,
-  } = useLiveFeed<TaskEvent>('admin')
-  const live = subState === 'live'
-  // The feed came back without the gap replayed: rows upserted from
-  // events are behind by whatever happened meanwhile, so reload the list
-  // (through a ref: refresh's identity may change, and this must fire on
-  // a gap only).
-  const gapReloadRef = useRef(refresh)
-  gapReloadRef.current = refresh
-  useEffect(() => {
-    if (liveGaps === 0) return
-    bumpTick()
-    gapReloadRef.current()
-  }, [liveGaps, bumpTick])
-
-  useEffect(() => {
-    const t = event?.task
-    if (!t) return
+  // Live task events upsert rows in place; no polling anywhere. Each one
+  // is taken as it arrives: the feed's `data` is only the latest, so of
+  // several events landing before a render all but the last were lost.
+  const applyTaskEvent = ({ task: t }: TaskEvent) => {
     bumpTick()
     if (list.status !== 'ready') return
     list.update((prev) => {
+      const existing = prev.find((r) => r.id === t.id)
+      // The event names no worker (api.events.TASK_EVENT_COLUMNS), so a
+      // loaded row keeps the one the server gave it. Reading the absence
+      // as "no worker" blanked the column on every tick and, under a
+      // worker filter, dropped the row.
+      const taskWorker = t.worker ?? existing?.worker ?? null
       const matchesFilter =
         (status.length === 0 || status.includes(t.status)) &&
         (kind.length === 0 || kind.includes(t.kind)) &&
-        // The source filter too, or with one board selected the rest of the
-        // fleet's events would prepend as though the server sent them.
+        // Every filter the request sends, or with one board or one person
+        // selected the rest of the fleet's events would prepend as though
+        // the server sent them.
         (source.length === 0 || source.includes(t.source ?? '')) &&
-        (worker.length === 0 || worker.includes(t.worker ?? ''))
+        (worker.length === 0 || worker.includes(taskWorker ?? '')) &&
+        (user.length === 0 || user.includes(String(t.user_id ?? '')))
       const row: QueueTask = {
         id: t.id,
         kind: t.kind,
-        worker: t.worker ?? null,
+        worker: taskWorker,
         payload: t.source ? { source: t.source } : null,
         status: t.status,
         attempts: t.attempts,
@@ -353,7 +343,6 @@ export default function QueuePage() {
         started_at: t.started_at,
         finished_at: t.finished_at,
       }
-      const existing = prev.find((r) => r.id === t.id)
       // Merge, never replace: the event carries at most a source, while
       // the loaded payload holds fields like parent_id that the chunk
       // grouping is built from. Overwriting it made a chunk row jump out
@@ -368,8 +357,21 @@ export default function QueuePage() {
       // from the last row shown.
       return matchesFilter ? [row, ...without].slice(0, 400) : without
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event])
+  }
+  const feed = useLiveFeed<TaskEvent>('admin', { onEvent: applyTaskEvent })
+  const live = feed.state === 'live'
+  const liveGaps = feed.gaps
+  // The feed came back without the gap replayed: rows upserted from
+  // events are behind by whatever happened meanwhile, so reload the list
+  // (through a ref: refresh's identity may change, and this must fire on
+  // a gap only).
+  const gapReloadRef = useRef(refresh)
+  gapReloadRef.current = refresh
+  useEffect(() => {
+    if (liveGaps === 0) return
+    bumpTick()
+    gapReloadRef.current()
+  }, [liveGaps, bumpTick])
 
   // A task below a loaded parent is read in that parent's detail, from the
   // server (TaskTree), so it is not listed twice; one whose parent is not
