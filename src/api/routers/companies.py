@@ -166,8 +166,13 @@ def _list_companies(
         "dir": dir,
     }
     position = decode_cursor(after, query) if after else None
+    # A cursor is unsigned, so its position is checked to be one this sort
+    # writes: any other type cannot be compared with a row's.
     if position is not None and not (
-        isinstance(position, list) and len(position) == 2 and isinstance(position[1], str)
+        isinstance(position, list)
+        and len(position) == 2
+        and isinstance(position[0], str if sort == "company_name" else int)
+        and isinstance(position[1], str)
     ):
         raise refuse(400, "INVALID_CURSOR", "the cursor is not from this query")
     named = [
