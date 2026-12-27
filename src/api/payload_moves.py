@@ -33,6 +33,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from api import db
+from api.fleet import WORKER_FRESH
 from core.payloads import backends, stores
 from core.payloads.backends import MAX_CONNECTIONS, Objects
 from core.payloads.objects import (
@@ -103,12 +104,12 @@ def copy(source: Objects, target: Objects, workers: int = MAX_CONNECTIONS) -> di
 
 
 def running_workers() -> list[str]:
-    """Workers that reported in the last two heartbeats (api.worker reports
-    every HEARTBEAT_SECONDS, 60 s), so one that may still write payloads.
-    The api reports nowhere, so stopping it is on the person running this."""
+    """Workers the fleet counts as live (api.fleet.WORKER_FRESH), so ones that
+    may still write payloads. The api reports nowhere, so stopping it is on
+    the person running this."""
     rows = db.query(
-        "SELECT name FROM worker_status WHERE last_seen > now() - interval '2 minutes' "
-        "ORDER BY name"
+        "SELECT name FROM worker_status WHERE last_seen > now() - %s::interval ORDER BY name",
+        (WORKER_FRESH,),
     )
     return [r["name"] for r in rows]
 
@@ -118,8 +119,8 @@ def move(source: Objects, target: Objects, finish: bool) -> dict[str, int | str]
         raise CopyFailed("the source and the target are the same store")
     if finish and (running := running_workers()):
         raise CopyFailed(
-            f"workers {', '.join(running)} reported in the last two minutes: stop the api "
-            "and every worker, wait two minutes, then run --finish"
+            f"workers {', '.join(running)} reported in the last {WORKER_FRESH}: stop the api "
+            f"and every worker, wait {WORKER_FRESH}, then run --finish"
         )
     result: dict[str, int | str] = {"source": source.describe(), "target": target.describe()}
     result |= copy(source, target)
