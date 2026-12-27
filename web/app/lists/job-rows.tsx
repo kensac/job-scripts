@@ -34,10 +34,6 @@ export const COLUMNS = [
   { key: 'posted', name: 'Date Posted', w: 130, sort: 'posted' },
 ] as const
 
-/** Total of the widths above, so the ledger scrolls rather than crushing
- *  a column to one character. */
-export const COLUMNS_MIN_W = COLUMNS.reduce((n, c) => n + c.w, 0)
-
 /**
  * The dead-posting glossary, exactly as the internal board uses it:
  * `closed` means a check OBSERVED the posting gone, `unlisted` means the
