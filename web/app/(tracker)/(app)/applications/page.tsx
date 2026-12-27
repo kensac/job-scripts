@@ -296,7 +296,12 @@ export default function ApplicationsPage() {
                   size="sm"
                   variant="outline"
                   disabled={saving}
-                  onClick={() => fileRef.current?.click()}
+                  onClick={() => {
+                    // A row's own upload that was cancelled in the file
+                    // dialog leaves its name pending.
+                    setPendingName(null)
+                    fileRef.current?.click()
+                  }}
                 >
                   <Upload className="h-3.5 w-3.5" strokeWidth={1.5} /> Upload a
                   PDF
