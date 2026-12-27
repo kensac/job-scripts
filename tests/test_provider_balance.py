@@ -75,6 +75,13 @@ def test_credit_expiring_inside_the_runway_alert_warns_about_lost_money():
     assert "expires on 2026-11-17" in headroom["alert"]["message"]
 
 
+def test_credit_past_its_expiry_says_it_expired_not_a_negative_count_of_days():
+    headroom = _prepaid(200, expires_on="2026-11-09")
+    assert headroom["alert"]["severity"] == "critical"
+    assert "expired on 2026-11-09" in headroom["alert"]["message"]
+    assert "-3 days" not in headroom["alert"]["message"]
+
+
 @pytest.mark.parametrize(
     ("amount", "per_day", "severity"),
     [
