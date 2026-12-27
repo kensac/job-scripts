@@ -390,8 +390,7 @@ export function createAdapter(context) {
       let took = false;
       const have = current(field).toLowerCase().split(" | ");
       for (const part of alternatives(value)) {
-        if (have.includes(part.toLowerCase())) continue;
-        took = (await pickReactSelect(field, ctl, part)) || took;
+        took = have.includes(part.toLowerCase()) || (await pickReactSelect(field, ctl, part)) || took;
       }
       return took;
     }
@@ -399,11 +398,10 @@ export function createAdapter(context) {
       let took = false;
       for (const part of alternatives(value).map((s) => s.toLowerCase())) {
         const box = boxes(field.key).find((b) => boxLabel(b).toLowerCase() === part);
-        if (box && !box.checked) {
-          box.click();
-          took = true;
-          if (box.type === "radio") break;
-        }
+        if (!box) continue;
+        if (!box.checked) box.click();
+        took = true;
+        if (box.type === "radio") break;
       }
       return took;
     }
