@@ -126,11 +126,3 @@ def usage(user: AuthedUser = Depends(require_user)) -> Usage:
             UserSpendPurpose(**r) for r in model_calls.user_spend_by_purpose(user.id)
         ],
     )
-
-
-# Derived from the datasheets rather than listed here. This was a hardcoded
-# map of three providers and it never gained xai or deepseek, so adding them to
-# the picker would have raised KeyError on a page that only ever showed two.
-# The reasoning parameter is per MODEL, not per provider - xAI accepts it on
-# some of its models and rejects it on others - so the provider offers the
-# union and validate_params still checks the specific model.
