@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime
 import re
 from urllib.parse import urljoin, urlparse
 
@@ -17,6 +16,7 @@ from core.fetching.boards.common import (
     posting_from_listing,
     tenant_label,
 )
+from core.fetching.boards.dates import month_first_date
 from core.fetching.posting import JobPosting
 
 # A tenant's career center is <tenant>.acquiretm.com, and its home page lists
@@ -163,7 +163,8 @@ def _acquiretm_rows(form: Tag, url: str, company: str, seen: dict[str, JobPostin
             " ".join(link.get_text(" ").split()),
             [_acquiretm_place(place.get_text())] if place else [],
             urljoin(url, str(link["href"])),
-            _acquiretm_posted(posted.get_text() if posted else ""),
+            # The grid's date is month first (12/08/2026).
+            month_first_date(posted.get_text().strip() if posted else None),
         )
         if posting:
             seen.setdefault(posting.url, posting)
@@ -175,15 +176,6 @@ def _acquiretm_place(text: str) -> str:
     text = " ".join(text.split())
     state, sep, city = text.partition(", ")
     return f"{city}, {state}" if sep and city and state else text.strip(", ")
-
-
-def _acquiretm_posted(text: str) -> int:
-    """The grid's date is month first (12/08/2026)."""
-    try:
-        day = datetime.datetime.strptime(f"{text.strip()} +0000", "%m/%d/%Y %z")
-    except ValueError:
-        return 0
-    return int(day.timestamp())
 
 
 def acquiretm_tenant(host: str) -> str | None:

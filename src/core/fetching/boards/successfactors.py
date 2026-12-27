@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime
 import html
 import re
 from email.utils import parsedate_to_datetime
@@ -18,6 +17,7 @@ from core.fetching.boards.common import (
     query_value,
     with_query_parameters,
 )
+from core.fetching.boards.dates import month_first_date
 from core.fetching.posting import JobPosting
 
 # The feed returns its first `rows` postings and nothing more: it has no
@@ -219,7 +219,10 @@ def read_successfactors_portal(url: str, company: str) -> list[JobPosting]:
                 title,
                 places,
                 posting.format(req) if req else None,
-                _portal_date(job.findtext("Posted-Date") or ""),
+                # Month first: of 798 dates across five tenants on
+                # 2026-11-01, 585 had a second number above 12 and none a
+                # first.
+                month_first_date((job.findtext("Posted-Date") or "").strip()),
                 raw=fields | filters,
                 description=join_posting_sections(
                     title, *places, clean_html(job.findtext("Job-Description") or "")
@@ -228,13 +231,3 @@ def read_successfactors_portal(url: str, company: str) -> list[JobPosting]:
             if p:
                 out[req] = p
     return list(out.values())
-
-
-def _portal_date(text: str) -> int:
-    """The posting date, month first: of 798 dates across five tenants on
-    2026-11-01, 585 had a second number above 12 and none a first."""
-    try:
-        day = datetime.datetime.strptime(f"{text.strip()} +0000", "%m/%d/%Y %z")
-    except ValueError:
-        return 0
-    return int(day.timestamp())
