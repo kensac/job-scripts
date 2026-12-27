@@ -239,7 +239,14 @@ def _newest_urls(after: list | None, count: int, verdict: str | None = None) -> 
     kept: set[str] = set()
     while True:
         rows = db.query(_NEWEST_ROWS.format(after=past), {**params, "n": window})
-        urls = list(dict.fromkeys(r["url"] for r in rows))
+        whole = rows
+        if len(rows) == window:
+            # An arm cuts a run of equal times wherever its scan stops, so the
+            # oldest time read may lack urls that sort before the ones it has.
+            # A full window is at least as new as either arm's cut, so every
+            # newer time is whole; the oldest waits for a wider window.
+            whole = [r for r in rows if r["created_at"] > rows[-1]["created_at"]]
+        urls = list(dict.fromkeys(r["url"] for r in whole))
         # A wider window repeats the narrower one; each url is checked once.
         unchecked = [url for url in urls if url not in checked]
         if unchecked:
