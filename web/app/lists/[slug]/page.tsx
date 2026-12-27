@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { cache } from 'react'
 import { getPublicJobList, getPublicJobLists } from '@/lib/jobs/lists/server'
 import {
   JOB_LIST_PAGE_SIZE,
@@ -29,10 +28,6 @@ import { Board } from './board'
  * The cost is two upstream calls per render, the board and the index.
  */
 export const dynamic = 'force-dynamic'
-
-/** The index, read once per request: the metadata takes the board's name
- *  from it and the page its tabs. */
-const publicLists = cache(getPublicJobLists)
 
 type Props = {
   params: Promise<{ slug: string }>
@@ -71,8 +66,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // regardless, which a crawler takes over a status.
   //
   // The index holds the name and description of every published board,
-  // and the page reads it anyway, so the metadata costs no call of its own.
-  const board = await publicLists().then(
+  // and the page reads it anyway: Next.js shares identical GETs within a
+  // render, so the metadata costs no call of its own.
+  const board = await getPublicJobLists().then(
     (index) => index.job_lists.find((l) => l.slug === slug),
     () => undefined,
   )
@@ -149,7 +145,7 @@ export default async function JobListPage({ params, searchParams }: Props) {
     },
   ]
   try {
-    const index = await publicLists()
+    const index = await getPublicJobLists()
     if (index.job_lists.length > 0) lists = index.job_lists
   } catch {
     // The board is the page; its own tab is enough to render it.
