@@ -15,7 +15,7 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, TypeVar
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -27,8 +27,6 @@ from api.model_choice import AIConfig
 from core import pricing
 from core.providers import registry
 from core.verdicts.ledger import add_ai_result, add_ai_results, ai_result_row
-
-T = TypeVar("T", bound=BaseModel)
 
 
 async def run_check[T: BaseModel](

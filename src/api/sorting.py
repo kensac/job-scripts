@@ -16,7 +16,7 @@ from collections.abc import Collection
 
 def parse(sort: str, dir: str, sortable: Collection[str], default: str) -> list[dict[str, str]]:
     keys = [k.strip() for k in sort.split(",")]
-    dirs = [d.strip().lower() for d in dir.split(",")] or ["desc"]
+    dirs = [d.strip().lower() for d in dir.split(",")]
     sorts = [
         {"key": k, "dir": "asc" if dirs[min(i, len(dirs) - 1)] == "asc" else "desc"}
         for i, k in enumerate(keys)
