@@ -215,7 +215,7 @@ async def refresh_page(
     scrape_sem, when given, is held ONLY around the browser fetch. ATS
     resolution is cheap and is the common path, so gating it on the scrape
     budget would throttle the fast case behind the slow one."""
-    ats_url, listings_url = _board_read_target(url)
+    ats_url, listings_url = await asyncio.to_thread(_board_read_target, url)
     if not await _read_slot(ats_url, on_deferred):
         return None, None
     ats_res = await (
@@ -230,7 +230,8 @@ async def refresh_page(
         await asyncio.to_thread(hosts.refused, pace_key(ats_url))
         return None, None
     if ats_res.status is Status.GONE:
-        verdicts.record_manual(
+        await asyncio.to_thread(
+            verdicts.record_manual,
             url=url,
             check_type="closed",
             rejected=True,
@@ -250,7 +251,7 @@ async def refresh_page(
             page_fetches.record, url, "passed", "ats text", ats_res.text
         )
         if ats_res.posted:
-            catalog.fill_date_posted(url, ats_res.posted)
+            await asyncio.to_thread(catalog.fill_date_posted, url, ats_res.posted)
         return Page(fetch_id, ats_res.text), None
 
     if GOOGLE.matches(url):
@@ -263,7 +264,7 @@ async def refresh_page(
         # (fetch_parked_sql), and the posting keeps the feed's text.
         await asyncio.to_thread(page_fetches.record, url, "failed", GOOGLE_UNREAD)
         return None, None
-    if host_paced(url):
+    if await asyncio.to_thread(host_paced, url):
         # Deferred, not failed: no row is written, so the next cycle tries
         # again once the host's hour has room. Writing 'failed' here would
         # park the posting (fetch_parked_sql) and count toward giving up on
@@ -333,9 +334,10 @@ async def _fetch_page_itself(
     # whose resolver did not answer goes straight to the browser.
     shell_without_browser = listings_url is not None or EIGHTFOLD.serves_shell(url)
     if not shell_without_browser and (
-        not env.BROWSER_FETCH or FETCH_ENGINE.read() == "static_first"
+        not env.BROWSER_FETCH or await asyncio.to_thread(FETCH_ENGINE.read) == "static_first"
     ):
-        static = await fetching.fetch_static(url, STATIC_FETCH_MIN_CHARS.read())
+        min_chars = await asyncio.to_thread(STATIC_FETCH_MIN_CHARS.read)
+        static = await fetching.fetch_static(url, min_chars)
         if static:
             fetch_id = await asyncio.to_thread(page_fetches.record, url, "passed", "static", static)
             return await _page(fetch_id, static)
@@ -374,7 +376,7 @@ async def _fetch_page_itself(
     # off to wait before retrying, and the run of them decides how long and
     # whether to stop (fetch_parked_sql). No input_content, so nothing
     # downstream reads it as a page; extraction_failing counts it.
-    page_fetches.record(url, "failed", "fetch returned nothing")
+    await asyncio.to_thread(page_fetches.record, url, "failed", "fetch returned nothing")
     telemetry.capture(
         "fetch_failed",
         properties={"url": url, "fetch_host": hostname(url), "context": context},
