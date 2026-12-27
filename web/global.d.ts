@@ -6,3 +6,4 @@ declare module 'next-intl' {
     Messages: typeof en
   }
 }
+// A scoped CI run.
