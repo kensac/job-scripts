@@ -22,7 +22,7 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from api import db
+from api import db, model_calls
 
 DIMENSIONS = ("arm", "model", "check_type", "status", "config_name", "prompt_hash", "batched")
 
@@ -46,26 +46,11 @@ MEASURES = {
 
 _HOUR = "date_trunc('hour', {col}, 'UTC')"
 
-_USAGE = ("prompt_tokens", "completion_tokens", "total_tokens", "cached_tokens")
-_USAGE += ("cache_write_tokens", "reasoning_tokens", "cost_usd")
-
-
-def _usage(column: str) -> str:
-    """An answer's share of its call, as model_calls.answers_with_usage gives
-    it: the call's numbers on the first answer naming it, zeros on the rest,
-    none on an answer naming no call."""
-    sibling = "m.cost_usd * 0" if column == "cost_usd" else "0"
-    return (
-        f"CASE WHEN q.model_call_id IS NULL THEN NULL "
-        f"WHEN q.id = c.first_id THEN m.{column} ELSE {sibling} END"
-    )
-
 
 def aggregate(ranges: str) -> str:
     """Hourly groups of every answer and fetch whose created_at falls in one
     of `ranges` (a relation with columns lo, hi), in answer_usage_hourly's
     columns. The refresh stores it; a read adds it to what is stored."""
-    usage = ",\n".join(f"{_usage(c)} AS {c}" for c in _USAGE)
     return f"""
         SELECT {_HOUR.format(col="a.created_at")} AS hour,
                a.arm, a.model, a.check_type, a.status, a.config_name, a.prompt_hash,
@@ -88,7 +73,7 @@ def aggregate(ranges: str) -> str:
         FROM (
             SELECT q.created_at, 'answer' AS arm, q.model, q.check_type, q.status,
                    q.config_name, q.prompt_hash, q.batch_id IS NOT NULL AS batched,
-                   {usage}
+                   {model_calls.USAGE_SHARES}
             FROM {ranges} r
             JOIN ai_queries q ON q.created_at >= r.lo AND q.created_at < r.hi
             LEFT JOIN model_calls m ON m.id = q.model_call_id
