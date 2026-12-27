@@ -27,6 +27,7 @@ export function panelSurface() {
     let host = null;
     let panel = null;
     let review = null;
+    let mounted = null;
 
     // The host is a manual popover, so the browser puts it in the TOP LAYER.
     // position: fixed alone is not enough: a transform, filter,
@@ -47,6 +48,8 @@ export function panelSurface() {
     };
 
     const mount = () => {
+      mounted = new AbortController();
+      const { signal } = mounted;
       host = document.createElement("div");
       host.id = "jt-apply-host";
       host.setAttribute("popover", "manual");
@@ -80,7 +83,7 @@ export function panelSurface() {
         });
       }
       attach();
-      mover = createMover({ panel, root, host });
+      mover = createMover({ panel, root, host, signal });
       void mover.load();
       // The corner is checked when the panel paints or changes size, and
       // chosen afresh when the window does. Never on a scroll: the page's
@@ -104,8 +107,10 @@ export function panelSurface() {
         queued = true;
         requestAnimationFrame(measure);
       };
-      addEventListener("resize", () => place({ anew: true }), { passive: true });
-      new ResizeObserver(() => place()).observe(panel);
+      addEventListener("resize", () => place({ anew: true }), { passive: true, signal });
+      const observer = new ResizeObserver(() => place());
+      observer.observe(panel);
+      signal.addEventListener("abort", () => observer.disconnect());
     };
     let place = (_options = {}) => {};
     let mover = null;
@@ -169,6 +174,7 @@ export function panelSurface() {
       remove() {
         review?.unmount();
         review = null;
+        mounted?.abort();
         if (host) host.remove();
         host = null;
         panel = null;
