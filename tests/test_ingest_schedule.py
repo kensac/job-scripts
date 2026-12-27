@@ -7,12 +7,32 @@ import datetime
 from api import db, queue, time_zone, worker
 from api.board import visibility
 from api.task_priority import Priority
+from api.worker_lifecycle import scheduling
 from tests.config_support import write_config
 from tests.factories.jobs import make_job
 from tests.factories.sources import make_source, pull_every
 from tests.factories.tasks import make_task
 from tests.factories.users import make_user
 from tests.factories.workers import make_worker
+
+
+def test_a_bucket_is_as_wide_as_its_setting_at_any_width():
+    """board_refresh_minutes takes any positive number. Counted within the
+    hour, 90 minutes gave a bucket an hour, so every board was recomputed
+    every 60."""
+
+    def label(hour: int, minute: int, width: int) -> str:
+        at = datetime.datetime(2026, 12, 1, hour, minute, 59, tzinfo=datetime.UTC)
+        return scheduling._bucket_label(at, width)
+
+    assert [label(h, m, 90) for h in range(3) for m in (0, 30)] == [
+        *["2026-12-01T00:00"] * 3,
+        *["2026-12-01T01:30"] * 3,
+    ]
+    # A divisor of 60 keeps the keys it had.
+    assert label(5, 44, 15) == "2026-12-01T05:30"
+    assert label(5, 44, 60) == "2026-12-01T05:00"
+    assert label(5, 44, 1) == "2026-12-01T05:44"
 
 
 def _pending(source: str) -> int:
