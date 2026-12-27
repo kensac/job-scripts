@@ -52,6 +52,48 @@ async def test_digest_announces_new_board_members_not_new_working_set_rows(monke
 
 
 @pytest.mark.asyncio
+async def test_a_posting_that_joins_while_a_digest_is_sent_is_in_the_next_one(monkeypatch):
+    """The digest is marked sent through the newest posting it announced. A
+    posting that joined the board after the digest read it and before the
+    mail went out is announced by the next digest."""
+    sent: list[list[str]] = []
+    monkeypatch.setattr(outbound_mail, "missing", list)
+    monkeypatch.setattr(instance, "PUBLIC_URL", "https://jobs.example.test")
+    uid = make_user(email="digest@example.test")
+    db.execute(
+        "INSERT INTO user_settings (user_id, email_digest, last_digest_at) "
+        "VALUES (%s, true, now() - interval '1 hour')",
+        (uid,),
+    )
+    first = make_job(title="Joined before the digest read the board")
+    during = make_job(title="Joined while the digest was sent")
+    db.execute(
+        "INSERT INTO board_visible (user_id, job_id, computed_at) "
+        "VALUES (%s, %s, now() - interval '30 minutes')",
+        (uid, first),
+    )
+
+    def send(to: str, rows: list[dict], token: str) -> None:
+        if not sent:
+            db.execute(
+                "INSERT INTO board_visible (user_id, job_id, computed_at) "
+                "VALUES (%s, %s, now() - interval '10 minutes')",
+                (uid, during),
+            )
+        sent.append([r["title"] for r in rows])
+
+    monkeypatch.setattr(outbound_mail, "send_digest", send)
+
+    for _ in range(2):
+        await digests.handle_send_digests(make_task("send_digests", {}, status="running"), {})
+
+    assert sent == [
+        ["Joined before the digest read the board"],
+        ["Joined while the digest was sent"],
+    ]
+
+
+@pytest.mark.asyncio
 async def test_an_instance_without_a_url_sends_no_digest_and_says_why(monkeypatch):
     """A digest is its board and unsubscribe links; with nowhere to point them
     the task sends nothing and names the variable to set."""

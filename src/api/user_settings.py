@@ -381,8 +381,12 @@ def ensure_digest_token(user_id: int) -> str:
     return row["digest_token"]
 
 
-def mark_digest_sent(user_id: int) -> None:
-    db.execute("UPDATE user_settings SET last_digest_at = now() WHERE user_id = %s", (user_id,))
+def mark_digest_sent(user_id: int, through: datetime.datetime) -> None:
+    """Record that the person's digests have announced every posting that
+    joined their board up to `through`."""
+    db.execute(
+        "UPDATE user_settings SET last_digest_at = %s WHERE user_id = %s", (through, user_id)
+    )
 
 
 def unsubscribe_digest(token: str) -> bool:
