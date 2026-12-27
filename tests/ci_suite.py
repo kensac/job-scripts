@@ -64,6 +64,13 @@ class _Report:
     def pytest_collection_finish(self, session):
         self.selected = [item.nodeid for item in session.items]
 
+    # Under xdist the controller collects nothing itself, so the hook above
+    # never fires there. Each worker collects the same lane and reports its
+    # ids here; any one of them is the selection.
+    @pytest.hookimpl(optionalhook=True)
+    def pytest_xdist_node_collection_finished(self, node, ids):
+        self.selected = list(ids)
+
     def pytest_runtest_logreport(self, report):
         self.reports.setdefault(report.nodeid, []).append(
             {

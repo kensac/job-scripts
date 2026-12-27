@@ -85,13 +85,13 @@ jobs:
           case "$TEST_LANE" in
             serial|profile) ;;
             corpus) args+=(-m corpus) ;;
-            # No -n here. Measured on #536 against #535: the lanes' pytest
-            # step went 31/28/26 s serial to 27/28/26 s with `-n auto`, and
-            # with six shards each worker would pay a database create, a
-            # migration and an interpreter start for a couple of hundred
-            # tests. xdist earns its keep locally, where it runs the whole
-            # suite (`make test-par`, 70.6 s to 35.1 s), not a sixth of it.
-            shard-*) args+=(-m 'not corpus' --shard-count="$TEST_SHARDS" --shard-index="${TEST_LANE#shard-}") ;;
+            # One worker per core. This was measured and turned down on #536,
+            # when a lane ran about 200 tests in 26-31 s and four workers
+            # spent on their own database and interpreter what they won. A
+            # lane now runs about 850 tests and its pytest step took 48-79 s
+            # (2026-12-27), of which the start that workers repeat is 16 s.
+            # tests/ci_suite.py writes one report for the lane either way.
+            shard-*) args+=(-n auto -m 'not corpus' --shard-count="$TEST_SHARDS" --shard-index="${TEST_LANE#shard-}") ;;
             *) echo "Unknown test lane: $TEST_LANE"; exit 1 ;;
           esac
           if [ "$TEST_LANE" = profile ]; then
