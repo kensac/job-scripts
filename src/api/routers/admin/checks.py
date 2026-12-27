@@ -120,8 +120,9 @@ class RunCheckBody(BaseModel):
     check: str
     with_reason: bool = True
     # The model to run on. Omitted: the model last chosen for this check
-    # option, else the default. Given: must be one the caller may run, and
-    # becomes the default for this option once it has run.
+    # option, else the default, else another the caller may run. Given: must
+    # be one the caller may run, and becomes the default for this option once
+    # it has run.
     model: str | None = None
 
 
@@ -148,12 +149,9 @@ def _build_recheck_config(user: AuthedUser, body: RunCheckBody) -> model_choice.
                 503, "NO_SERVER_KEY", "no server key for a model you can run a re-check on"
             )
     provider = registry.provider_of(model) or "openai"
-    key = routing.server_key(provider)
-    if not key:
-        raise refuse(503, "NO_SERVER_KEY", "no server key")
     return model_choice.AIConfig(
         provider=provider,
-        api_key=key,
+        api_key=routing.server_key(provider),
         key_source="owner",
         model=model,
         params={"reasoning_effort": "medium" if body.with_reason else "low"},
