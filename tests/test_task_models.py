@@ -403,8 +403,10 @@ class TestModelHealth:
 
     def test_failures_are_a_numerator_and_a_denominator(self, client, admin_headers):
         """1 of 3 and 3,000 of 9,000 are different claims; a percentage renders
-        them identically."""
+        them identically. A batch in flight is in neither: its failures are
+        not known yet, so its requests would only dilute the rate."""
         self._batch("gpt-5-mini", requests=1000, failed=16)
+        self._batch("gpt-5-mini", requests=9000, completed=False)
         h = self._health(client, admin_headers, "gpt-5-mini")
         assert h["failed_requests"] == 16
         assert h["requests"] == 1000
