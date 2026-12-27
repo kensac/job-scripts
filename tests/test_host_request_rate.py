@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime
 
 import pytest
+import requests
 
 from api import db, hosts, worker
 from api.health.queue import _detect_queue
@@ -15,6 +16,7 @@ from api.sources import pull_budget
 from core.fetching import client
 from core.fetching.boards import formats
 from tasks import ingest
+from tasks.runtime import Deferred
 from tests.config_support import write_config
 from tests.factories.sources import make_source
 from tests.factories.workers import make_worker
@@ -327,6 +329,37 @@ async def test_a_pull_takes_its_estimate_and_settles_what_it_made(monkeypatch):
     # settled for the 6 the pull made.
     assert charged == [pytest.approx(20, abs=2)]
     assert _in("pulls_open_at", hosts.EGRESS_GROUP) == pytest.approx(60, abs=3)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "raised"), [(429, Deferred), (500, requests.HTTPError), (None, None)]
+)
+async def test_a_pull_that_ends_early_is_settled_for_what_it_made(monkeypatch, status, raised):
+    """Refused, failed or stopped after 60 of the 100 requests it was charged
+    for, a pull books the address 60 requests' time, at the unslowed rate."""
+    make_source("wd_acme")
+    db.execute("UPDATE sources SET listings_url = %s WHERE name = 'wd_acme'", (LISTINGS,))
+
+    def end_early(url, company, **_):
+        for page in range(60):
+            client.pace(url, f"offset={page}")
+        if status is None:
+            raise ingest.PullStopped("wd_acme")
+        response = requests.Response()
+        response.status_code = status
+        raise requests.HTTPError(response=response)
+
+    # The requests are counted, not spaced: the floor would sleep a second each.
+    write_config("ingest_host_pace_seconds", {})
+    monkeypatch.setattr(formats, "fetch_listings", end_early)
+    payload = {"source": "wd_acme", "host": WORKDAY, "requests": 100}
+    if raised is None:
+        await ingest.handle_ingest_source(1, payload)
+    else:
+        with pytest.raises(raised):
+            await ingest.handle_ingest_source(1, payload)
+    assert _in("pulls_open_at", hosts.EGRESS_GROUP) == pytest.approx(600, abs=5)
 
 
 def test_the_scheduler_queues_a_rated_host_no_faster_than_its_addresses_drain():

@@ -167,7 +167,9 @@ async def test_a_stopped_pull_is_not_a_failed_pull(monkeypatch):
     monkeypatch.setattr(formats, "fetch_listings", stop)
     monkeypatch.setattr(ingest, "_switch_off_if_given_up", lambda s, e: switched.append(s))
     with pytest.raises(ingest.PullStopped):
-        await ingest._pull(1, {"name": "wd_walmart", "listings_url": WALMART, "company": "W"}, "h")
+        await ingest._pull(
+            1, {"name": "wd_walmart", "listings_url": WALMART, "company": "W"}, "h", 1
+        )
     assert switched == []
 
 

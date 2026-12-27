@@ -116,7 +116,7 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     if opens is not None:
         raise Deferred(opens)
     try:
-        listed, complete, requests = await _pull(task_id, source, host)
+        listed, complete, requests = await _pull(task_id, source, host, expected)
     except PullStopped:
         logger.info(f"Ingest {source['name']}: stopped mid-pull, the task is no longer ours")
         return
@@ -411,11 +411,12 @@ def refused_here(task_id: int, source: str) -> bool:
 
 
 async def _pull(
-    task_id: int, source: dict[str, Any], host: str
+    task_id: int, source: dict[str, Any], host: str, expected: int
 ) -> tuple[list[JobPosting], bool, int]:
     """The board's postings, whether the pull saw all of them, and the
     distinct requests it made. A refusal defers the task; any other failure
-    is recorded and raised."""
+    is recorded and raised. A pull that ends early is settled here, before a
+    refusal changes the rate its `expected` requests were booked at."""
     zone = time_zone.name()
     progress = _PullProgress(task_id, source["name"])
 
@@ -429,8 +430,10 @@ async def _pull(
     except PartialPull as partial:
         return partial.postings, False, progress.requests
     except PullStopped:
+        hosts.settle(host, expected, progress.requests)
         raise
     except Exception as exc:
+        hosts.settle(host, expected, progress.requests)
         response = getattr(exc, "response", None)
         # An AWS WAF challenge is the same refusal in another shape: Eightfold
         # answers 405 with x-amzn-waf-action: captcha once an address has
