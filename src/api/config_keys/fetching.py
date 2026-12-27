@@ -56,12 +56,6 @@ FETCH_GIVE_UP_AFTER_FAILURES = ConfigKey[int](
     "automatic path retries it until a manual re-check succeeds.",
 )
 
-# The longest a board that keeps failing waits between pulls. After the
-# k-th failure in a row the wait is the board's own interval times
-# 2^(k-1), never less than the interval. Every failure run that ended on
-# its own in the 30 days to 2026-10-04 (502s, 403s) ended within 53 hours,
-# so a three-day cap still pulls a board that came back within three days
-# of its return.
 # The hour a daily board is pulled. An age check alone set it to wherever a
 # board's first pull landed and could only drift later: in the two days to
 # 2026-10-13, 7,740 of the 3,987 daily boards' pulls were queued in one
@@ -136,6 +130,12 @@ INGEST_SLOT_SHARE = ConfigKey[int](
     tier="advanced",
 )
 
+# The longest a board that keeps failing waits between pulls. After the
+# k-th failure in a row the wait is the board's own interval times
+# 2^(k-1), never less than the interval. Every failure run that ended on
+# its own in the 30 days to 2026-10-04 (502s, 403s) ended within 53 hours,
+# so a three-day cap still pulls a board that came back within three days
+# of its return.
 INGEST_RETRY_MAX_HOURS = ConfigKey[int](
     key="ingest_retry_max_hours",
     label="Longest wait between failing pulls",

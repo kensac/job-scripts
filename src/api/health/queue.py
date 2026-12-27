@@ -198,8 +198,3 @@ def _ingest_backlog() -> list[dict[str, Any]]:
             }
         )
     return found
-
-
-# How many consecutive failed ingests mean a board is broken rather than
-# unlucky. Measured over the week to 2026-09-04: no source failed more than
-# once, and every failure was transient (a closed connection during a roll,
