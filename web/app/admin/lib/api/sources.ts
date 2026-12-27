@@ -216,7 +216,8 @@ export interface AdminSource {
   jobs?: number
   /** How many users subscribe to this source. */
   subscribers?: number
-  /** Newest ingest_source task for this source, computed by the API. Replaces
+  /** This source's last finished pull, computed by the API; one still in
+   *  flight is `task`. Replaces
    *  scanning recent tasks client-side, which silently blanked any source
    *  that had not ingested inside the scanned window. */
   last_ingest_status?: string | null

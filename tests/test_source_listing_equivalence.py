@@ -59,7 +59,9 @@ _OLD_LEDGER = """
     last_ingest AS (
         SELECT DISTINCT ON (payload->>'source')
                payload->>'source' AS source, status, finished_at, error
-        FROM tasks WHERE kind = 'ingest_source'
+        -- The status filter is not as it stood: the old query read a pull
+        -- still in flight as the last one, with no outcome or time.
+        FROM tasks WHERE kind = 'ingest_source' AND status IN ('done', 'failed')
         ORDER BY payload->>'source', id DESC
     )
     SELECT s.name, s.listings_url, s.description, s.active, s.created_at,

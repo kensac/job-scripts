@@ -132,8 +132,9 @@ def _list_source_counts() -> CatalogCounts:
     total = db.query_one(
         "SELECT COUNT(*) AS sources, COUNT(*) FILTER (WHERE active) AS active FROM sources"
     )
-    # The latest pull per active source, one probe of
-    # idx_tasks_ingest_source_latest each, as the full ledger reads it.
+    # The latest finished pull per active source, one probe of
+    # idx_tasks_ingest_source_latest each, as the full ledger reads it. One
+    # still queued or running has no outcome yet.
     active_rows = db.query(
         """
         SELECT s.name, s.listings_url, li.status, li.finished_at, li.error,
@@ -142,6 +143,7 @@ def _list_source_counts() -> CatalogCounts:
         LEFT JOIN LATERAL (
             SELECT status, finished_at, error FROM tasks
             WHERE kind = 'ingest_source' AND payload->>'source' = s.name
+              AND status IN ('done', 'failed')
             ORDER BY id DESC LIMIT 1
         ) li ON true
         WHERE s.active
@@ -216,11 +218,12 @@ def _list_source_ledgers() -> SourceLedgers:
         LEFT JOIN catalog c ON c.source = s.name
         LEFT JOIN subscribers u ON u.source = s.name
         LEFT JOIN bundles b ON b.source = s.name
-        -- The latest ingest by id: one probe of idx_tasks_ingest_source_latest
+        -- The latest finished ingest by id: one probe of idx_tasks_ingest_source_latest
         -- per source instead of a DISTINCT ON sorting every ingest task.
         LEFT JOIN LATERAL (
             SELECT status, finished_at, error FROM tasks
             WHERE kind = 'ingest_source' AND payload->>'source' = s.name
+              AND status IN ('done', 'failed')
             ORDER BY id DESC LIMIT 1
         ) li ON true
         ORDER BY s.active DESC, s.name
