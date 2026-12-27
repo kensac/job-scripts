@@ -40,7 +40,7 @@ async def handle_send_digests(task_id: int, payload: dict[str, Any]) -> None:
             )
             rows = db.query(
                 f"""
-                SELECT j.company, j.title, j.locations, pay.comp_text
+                SELECT j.company, j.title, j.locations, pay.comp_text, bv.computed_at
                 FROM board_visible bv JOIN jobs j ON j.id = bv.job_id
                 LEFT JOIN job_comp pay ON pay.url = j.url
                 WHERE bv.user_id = %(uid)s AND {since_clause}
@@ -53,7 +53,10 @@ async def handle_send_digests(task_id: int, payload: dict[str, Any]) -> None:
             token = u.digest_token or user_settings.ensure_digest_token(u.user_id)
             await asyncio.to_thread(outbound_mail.send_digest, u.email, rows, token)
             if not force:
-                user_settings.mark_digest_sent(u.user_id)
+                # Through the newest posting announced, not the time of
+                # sending: one that joined the board while the mail went out
+                # is later than this and is announced next time.
+                user_settings.mark_digest_sent(u.user_id, rows[0]["computed_at"])
             sent += 1
         except Exception:
             logger.exception(f"digest failed for user {u.user_id}")
