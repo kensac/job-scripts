@@ -79,6 +79,18 @@ test("Ashby's phone field is its tel input, not the texting consent radios neste
   await window.happyDOM.close();
 });
 
+test("Ashby's education degree list takes any of the profile's spellings", async () => {
+  const { window, context, operation } = dom('<div class="_repeatableEducationEntry_1"><label for="education_history-school">School</label><input id="education_history-school" role="combobox" value="State University"><label for="education_history-degree">Degree</label><select id="education_history-degree"><option value="">Select</option><option value="b">Bachelor of Science</option></select></div>', "https://jobs.ashbyhq.com/example/application");
+  context.profile = { education: [{ school: "State University", degree: "BS | Bachelor of Science" }] };
+  const adapter: Adapter = ashby(context);
+  const education = (await adapter.read()).find(field => field.key === "education")!;
+  operation.start();
+  await adapter.fill(education, null, null);
+  assert.equal(document.querySelector("select")!.value, "b");
+  operation.finish();
+  await window.happyDOM.close();
+});
+
 test("Ashby required radio questions inherit the question label's required marker", async () => {
   const { window, context } = dom('<fieldset class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title _required_example_91">Work authorization</label><input type="radio" name="authorization" id="yes"><label for="yes">Yes</label><input type="radio" name="authorization" id="no"><label for="no">No</label></fieldset>', "https://jobs.ashbyhq.com/example/application");
   const fields = await ashby(context).read();
