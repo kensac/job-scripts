@@ -173,3 +173,16 @@ def test_a_recheck_runs_on_the_chosen_model_and_that_choice_becomes_the_default(
         headers=admin_headers,
     )
     assert r.status_code == 400 and r.json()["detail"]["code"] == "MODEL_NOT_ALLOWED"
+
+    # With the default outside what the caller may run, a re-check that names
+    # no model runs on one they may, not on the default.
+    db.execute(
+        "UPDATE group_budgets SET allowed_models = ARRAY['gpt-5.6-luna'] "
+        "WHERE group_name = 'jobtracker-admins'"
+    )
+    r = client.post(
+        "/v1/admin/checks/run",
+        json={"job_id": jid, "check": "clearance"},
+        headers=admin_headers,
+    )
+    assert r.json()["model"] == "gpt-5.6-luna" and seen[-1] == "gpt-5.6-luna"
