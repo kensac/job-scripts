@@ -51,26 +51,25 @@ class ICims(AtsResolver):
         if early is not None:
             return early
         assert resp is not None
-        posting = next(
-            (
-                d
-                for d in map(parse_json_ld, self._LD.findall(resp.text))
-                if is_job_posting_json_ld(d)
-            ),
-            None,
+        return json_ld_posting(self, self._LD.findall(resp.text))
+
+
+def json_ld_posting(resolver: AtsResolver, scripts: list[str]) -> AtsResult:
+    """The schema.org JobPosting among a page's JSON-LD scripts as the
+    resolver's result: its title, places, text and the day it was posted."""
+    posting = next((d for d in map(parse_json_ld, scripts) if is_job_posting_json_ld(d)), None)
+    if posting is None:
+        return resolver.result(None)
+    places = posting.get("jobLocation") or []
+    places = places if isinstance(places, list) else [places]
+    result = resolver.result(
+        join_posting_sections(
+            posting.get("title"),
+            "; ".join(json_ld_location(p) for p in places if json_ld_location(p)),
+            clean_html(posting.get("description") or ""),
         )
-        if posting is None:
-            return self.result(None)
-        places = posting.get("jobLocation") or []
-        places = places if isinstance(places, list) else [places]
-        result = self.result(
-            join_posting_sections(
-                posting.get("title"),
-                "; ".join(json_ld_location(p) for p in places if json_ld_location(p)),
-                clean_html(posting.get("description") or ""),
-            )
-        )
-        return replace(result, posted=parse_posted_date(posting.get("datePosted")))
+    )
+    return replace(result, posted=parse_posted_date(posting.get("datePosted")))
 
 
 def parse_json_ld(text: str) -> object:
