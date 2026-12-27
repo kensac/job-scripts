@@ -249,6 +249,24 @@ def test_the_persons_filter_holds(client, admin_headers, scoped):
     assert [n["job_id"] for n in only["nodes"]] == [kept]
 
 
+def test_a_job_is_kept_when_the_filter_kept_a_copy_of_it(client, admin_headers, scoped):
+    admin = _admin_id()
+    unread = _posting("unread", {0: 1.0}, title="Data Engineer")
+    read = _posting("read", {0: 0.9, 1: 0.1}, title="Data Engineer")
+    db.execute(
+        "INSERT INTO user_filters (user_id, name, prompt, prompt_hash) "
+        "VALUES (%s, 'pay', 'pay well', 'h1')",
+        (admin,),
+    )
+    make_verdict("https://jobs.test/read", "custom", "passed", prompt_hash="h1")
+    _taste(admin, {0: 1.0})
+    _rank(admin)
+
+    only = client.get("/v1/user/recommendations?kept_only=true", headers=admin_headers).json()
+    assert [(n["job_id"], n["filter"]) for n in only["nodes"]] == [(unread, "kept")]
+    assert [c["job_id"] for c in only["nodes"][0]["copies"]] == [read]
+
+
 def test_a_pool_that_emptied_replaces_the_ranking(client, admin_headers, scoped):
     admin = _admin_id()
     only = _posting("only", {0: 1.0})

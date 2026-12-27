@@ -564,7 +564,8 @@ A node says why it is there: the application it is nearest to, and whether
 it is a copy of an application. A job listed several times (reposted, in
 other cities, on other boards) is one row: a posting with a copy ranked above
 it is folded into that row's `copies` instead of being a row
-(`api.for_you._fold`). **A copy is near text (`NEAR_COPY`) and the same job
+(`api.for_you._fold`), kept when the person's filters kept any of its
+listings. **A copy is near text (`NEAR_COPY`) and the same job
 (`core.recommendations.JobIdentity`: one employer, one title once places,
 work arrangement and intake are set aside), never near text alone.** A
 company's scraped pages share navigation, theme and lists of other openings,

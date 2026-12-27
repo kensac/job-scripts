@@ -75,8 +75,8 @@ class Recommendation(BaseModel):
     # A copy of something the person applied to: near text
     # (core.recommendations.NEAR_COPY) and the same job (JobIdentity).
     applied_copy: bool
-    # What the person's enabled filters said: every one kept it, or not all
-    # of them have judged it yet; None when they have none switched on.
+    # What the person's enabled filters said: every one kept it or one of its
+    # copies, or not all of them have judged it yet; None when they have none switched on.
     filter: Literal["kept", "unchecked"] | None
     # Its copies ranked below it in the pool, folded into this row: a posting
     # with a copy ranked above it is never a row of its own (api.for_you).

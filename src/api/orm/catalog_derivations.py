@@ -307,9 +307,9 @@ class RecommendationRun(Base):
 
 class RecommendedPosting(Base):
     """One posting of a person's latest For you ranking (api.for_you): its
-    taste score and rank, whether every enabled filter kept it, and the row
-    it is folded into when a listing of the same job ranks above it
-    (api.for_you._fold)."""
+    taste score and rank, whether every enabled filter kept it or a copy
+    folded into it, and the row it is folded into when a listing of the same
+    job ranks above it (api.for_you._fold)."""
 
     __tablename__ = "recommended_postings"
     __table_args__ = (
