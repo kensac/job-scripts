@@ -77,12 +77,6 @@ export interface PublicReportKind {
   message_required: boolean
 }
 
-/** What the API answers when it stored a note or a report. No id: report
- *  ids are shared with signed-in people's reports. */
-export interface FeedbackReceived {
-  created_at: string
-}
-
 /** The orders the API can actually apply. Client-side sorting of a paged
  *  list would only cover the loaded slice, so every one of these drives
  *  the endpoint's own `sort=`/`dir=`. */
@@ -93,8 +87,6 @@ export const JOB_LIST_SORTS = [
   'title',
   'comp',
 ] as const
-export type JobListSort = (typeof JOB_LIST_SORTS)[number]
-export type JobListDir = 'asc' | 'desc'
 
 /** A row of the discovery index. Metadata only, no jobs. */
 export interface PublicJobListLink {
@@ -197,4 +189,3 @@ export class JobListApiError extends Error {
 
 /** The server caps `limit` at 100 and defaults to 50. */
 export const JOB_LIST_PAGE_SIZE = 50
-export const JOB_LIST_MAX_LIMIT = 100

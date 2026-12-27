@@ -58,6 +58,5 @@ export type JobDetail = Schema<'JobDetail'>
 export type ReportKind = 'stale' | 'wrong_data' | 'closed' | 'other'
 
 export type FunnelStage = Schema<'Funnel'>['stages'][number]
-export type FunnelEntry = Schema<'Funnel'>
 export type FunnelResponse = Schema<'FunnelReport'>
 export type StatsResponse = Schema<'Stats'>
