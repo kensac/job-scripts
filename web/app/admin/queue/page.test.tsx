@@ -23,9 +23,13 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/queue',
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
 }))
-const feed = vi.hoisted(() => ({ data: null as unknown }))
+type OnEvent = (event: unknown) => void
+const feed = vi.hoisted(() => ({ onEvent: undefined as OnEvent | undefined }))
 vi.mock('@/hooks/useLiveFeed', () => ({
-  useLiveFeed: () => ({ data: feed.data, state: 'idle', gaps: 0 }),
+  useLiveFeed: (...args: [string, { onEvent: OnEvent }]) => {
+    feed.onEvent = args[1].onEvent
+    return { data: null, state: 'idle', gaps: 0 }
+  },
 }))
 vi.mock('../ui/views', () => ({ ViewBar: () => null }))
 
@@ -176,15 +180,22 @@ describe('queue live events', () => {
       ),
     )
     navigation.query = query
-    feed.data = null
     await dom.render(<QueuePage />)
     expect(rows()).toContain('501')
   }
-  const receive = async (fields: Record<string, unknown>) => {
-    feed.data = event(fields)
-    await dom.render(<QueuePage />)
-    feed.data = null
-  }
+  // Events landing before the page renders again, as a burst does.
+  const receive = (...events: Array<Record<string, unknown>>) =>
+    act(async () => events.forEach((fields) => feed.onEvent?.(event(fields))))
+
+  it('applies every event of a burst', async () => {
+    await open('')
+    await receive(
+      { id: '502', kind: 'ingest', user_id: 7 },
+      { id: '503', kind: 'ingest', user_id: 7 },
+    )
+    expect(rows()).toContain('502')
+    expect(rows()).toContain('503')
+  })
 
   it('leaves out a task of a person the user filter excludes', async () => {
     await open('user=7')

@@ -308,28 +308,10 @@ export default function QueuePage() {
     }
   }, [wantedIds])
 
-  // Live task events upsert rows in place; no polling anywhere.
-  const {
-    data: event,
-    state: subState,
-    gaps: liveGaps,
-  } = useLiveFeed<TaskEvent>('admin')
-  const live = subState === 'live'
-  // The feed came back without the gap replayed: rows upserted from
-  // events are behind by whatever happened meanwhile, so reload the list
-  // (through a ref: refresh's identity may change, and this must fire on
-  // a gap only).
-  const gapReloadRef = useRef(refresh)
-  gapReloadRef.current = refresh
-  useEffect(() => {
-    if (liveGaps === 0) return
-    bumpTick()
-    gapReloadRef.current()
-  }, [liveGaps, bumpTick])
-
-  useEffect(() => {
-    const t = event?.task
-    if (!t) return
+  // Live task events upsert rows in place; no polling anywhere. Each one
+  // is taken as it arrives: the feed's `data` is only the latest, so of
+  // several events landing before a render all but the last were lost.
+  const applyTaskEvent = ({ task: t }: TaskEvent) => {
     bumpTick()
     if (list.status !== 'ready') return
     list.update((prev) => {
@@ -375,8 +357,21 @@ export default function QueuePage() {
       // from the last row shown.
       return matchesFilter ? [row, ...without].slice(0, 400) : without
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event])
+  }
+  const feed = useLiveFeed<TaskEvent>('admin', { onEvent: applyTaskEvent })
+  const live = feed.state === 'live'
+  const liveGaps = feed.gaps
+  // The feed came back without the gap replayed: rows upserted from
+  // events are behind by whatever happened meanwhile, so reload the list
+  // (through a ref: refresh's identity may change, and this must fire on
+  // a gap only).
+  const gapReloadRef = useRef(refresh)
+  gapReloadRef.current = refresh
+  useEffect(() => {
+    if (liveGaps === 0) return
+    bumpTick()
+    gapReloadRef.current()
+  }, [liveGaps, bumpTick])
 
   // A task below a loaded parent is read in that parent's detail, from the
   // server (TaskTree), so it is not listed twice; one whose parent is not
