@@ -340,7 +340,7 @@ def _rejection_report(
     if hash_clause:
         versions = db.query(
             f"""
-            SELECT prompt_hash, array_agg(DISTINCT filter_name) AS filter_names
+            SELECT prompt_hash, array_agg(DISTINCT filter_name COLLATE "C") AS filter_names
             FROM ai_queries
             WHERE check_type = 'custom' AND prompt_hash IS NOT NULL
               AND filter_name = ANY(%(names)s) AND {DECISION_WINDOW_SQL}
