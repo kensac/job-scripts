@@ -14,6 +14,20 @@ function readMode(): MailMode {
   }
 }
 
+// Imports cut body_text at this many characters until 2026-10-10 (#956);
+// bodies are stored whole since. The cut was a Python slice, which counts
+// code points, so a text of exactly this many was cut there and a longer
+// one is whole.
+const IMPORT_CUT_CHARS = 20_000
+
+function cutAtImport(text: string | null | undefined): boolean {
+  return (
+    !!text &&
+    text.length >= IMPORT_CUT_CHARS &&
+    [...text].length === IMPORT_CUT_CHARS
+  )
+}
+
 /**
  * The one way a message body renders, everywhere a body renders (the
  * reader, the thread, the decision drawer): the sanitised document by
@@ -86,10 +100,9 @@ export function MailBody({
           compact={compact}
         />
       )}
-      {/* body_text was capped at 20,000 chars at import, so a text at
-          exactly the cap was cut there, not written that long. A note, so
-          a partial document reads as history rather than a rendering bug. */}
-      {(text?.length ?? 0) >= 20000 && (
+      {/* A note, so a partial document reads as history rather than a
+          rendering bug. */}
+      {cutAtImport(text) && (
         <p className="text-[11px] text-[var(--x-ash)]">
           This message was truncated when it was imported; the original was
           longer than what is stored here.
