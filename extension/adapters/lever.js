@@ -142,7 +142,9 @@ export function createAdapter(context) {
     return true;
   }
   const year = (s) => (String(s || "").match(/\d{4}/) || [null])[0];
-  const mmddyyyy = (s) => formatDate("MM/DD/YYYY", s) || String(s || "").trim();
+  // parseDate reads a date that names no month ("2026", "Fall 2026") as January.
+  const namesMonth = (s) => parseDate(s)?.month > 1 || /\bjan|\b0?1\b/i.test(s);
+  const mmddyyyy = (s) => (namesMonth(s) && formatDate("MM/DD/YYYY", s)) || String(s || "").trim();
   const rows = (kind) => ((context.profile)[kind] || []).filter((r) => r && (r.school || r.company));
 
   function fillCards(kind) {
@@ -161,8 +163,8 @@ export function createAdapter(context) {
         const y2 = year(row.end);
         put(cardControl(block, /^years/), y1 && y2 ? String(Math.max(0, y2 - y1)) : null);
         const end = parseDate(row.end);
-        // Graduated once the end month is over, or December for a bare year (day 0 is the last of the month before).
-        const month = /^\s*\d{4}\s*$/.test(row.end) ? 12 : end?.month;
+        // Graduated once the end month is over, or December when none is named (day 0 is the last of the month before).
+        const month = namesMonth(row.end) ? end?.month : 12;
         put(cardControl(block, /^graduated/), end && (new Date(+end.year, month, 0) <= new Date() ? "Yes" : "No"));
       } else {
         filled = put(cardControl(block, /^(company|employer|name)/), row.company) || filled;
