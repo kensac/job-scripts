@@ -249,6 +249,31 @@ def test_the_persons_filter_holds(client, admin_headers, scoped):
     assert [n["job_id"] for n in only["nodes"]] == [kept]
 
 
+def test_a_pool_that_emptied_replaces_the_ranking(client, admin_headers, scoped):
+    admin = _admin_id()
+    only = _posting("only", {0: 1.0})
+    _taste(admin, {0: 1.0})
+    _rank(admin, run_id=1)
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert [n["job_id"] for n in body["nodes"]] == [only]
+
+    # The person's filter now rejects the one posting, and they have a newer model.
+    db.execute(
+        "INSERT INTO user_filters (user_id, name, prompt, prompt_hash) "
+        "VALUES (%s, 'pay', 'pay well', 'h1')",
+        (admin,),
+    )
+    make_verdict("https://jobs.test/only", "custom", "rejected", prompt_hash="h1")
+    newer = _taste(admin, {0: 1.0})
+    _rank(admin, run_id=2)
+
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["nodes"] == [] and body["total_count"] == 0
+    assert db.query_one(
+        "SELECT run_id, model_id, postings FROM recommendation_runs WHERE user_id = %s", (admin,)
+    ) == {"run_id": 2, "model_id": newer, "postings": 0}
+
+
 def test_similar_postings_leave_out_the_fold(client, admin_headers, scoped):
     """Another row is another job however near its text, so it is listed;
     the posting's own fold is not."""

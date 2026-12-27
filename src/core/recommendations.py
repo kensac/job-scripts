@@ -131,7 +131,8 @@ def pool_sql(gate: str, kept: str) -> LiteralString:
         "LiteralString",
         f"""
         WITH m AS ({taste.latest_sql()})
-        SELECT j.id, j.company, j.title, j.locations, m.id AS model_id, m.intercept - (pe.embedding <#> m.weights) AS score,
+        SELECT j.id, j.company, j.title, j.locations,
+               m.intercept - (pe.embedding <#> m.weights) AS score,
                ({kept}) AS kept, pe.embedding::vector::real[] AS embedding
         FROM posting_scopes s
         JOIN jobs j ON j.url = s.url
