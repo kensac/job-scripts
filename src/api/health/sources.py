@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from api import db
@@ -16,9 +15,6 @@ from api.health.evidence import (
 from core import page_fetches
 from core.batch import dispatch
 from core.verdicts.checks import POSTING_CHECK_NAMES
-
-logger = logging.getLogger(__name__)
-
 
 _ATS_BY_URL = """CASE
          WHEN url LIKE '%%greenhouse.io%%' OR url LIKE '%%gh_jid=%%' THEN 'greenhouse'

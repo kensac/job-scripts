@@ -6,11 +6,6 @@ comparison is only as good as the population it runs over."""
 
 from __future__ import annotations
 
-import logging
-
-logger = logging.getLogger(__name__)
-
-
 # samples are not independent, see MAX_PER_COMPANY.
 MIN_SAMPLES = 50
 MIN_CONTENT_SAMPLES = 10
