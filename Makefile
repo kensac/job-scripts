@@ -1,6 +1,6 @@
 export PYTHONPATH := src
 
-.PHONY: sync check web api-client api-compat prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration e2e
+.PHONY: sync check web web-lint web-types web-test web-build api-client api-compat prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration e2e
 
 sync:           ## install exactly the lockfile into .venv (then activate it)
 	uv sync --frozen
@@ -38,11 +38,25 @@ $(API_CLIENT_INSTALLED): $(API_CLIENT)/package-lock.json
 # client's schema to openapi.json, so web/ typechecks against the client the
 # committed contract generates: a response shape the server changed fails
 # here rather than in a browser.
+#
+# The checks run side by side: in order they took 70 s of the CI job, each
+# waiting on the one before while cores stood idle. Only the build waits, on
+# the type check, because both write .next/types. Where make can keep each
+# check's output together (4.0 on) it does; macOS ships 3.81, which cannot.
 web: $(API_CLIENT_INSTALLED) ## the web app's gate: install, lint, types, tests, build
 	npm --prefix web ci
+	$(MAKE) --jobs $(if $(filter output-sync,$(.FEATURES)),--output-sync=target) web-lint web-test web-build
+
+web-lint:
 	npm --prefix web run lint
+
+web-types:
 	npm --prefix web run typecheck
+
+web-test:
 	npm --prefix web test
+
+web-build: web-types
 	npm --prefix web run build
 
 # The client gate: its types and tests, and its generated schema equal to
