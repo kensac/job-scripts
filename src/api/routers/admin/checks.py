@@ -137,10 +137,16 @@ def _build_recheck_config(user: AuthedUser, body: RunCheckBody) -> model_choice.
             )
         model = body.model
     else:
-        # The model this person ended on for this option last time, if it is
-        # still one they may run; otherwise the cheapest default.
+        # The model this person ended on for this option last time, else the
+        # default, else any model they may run. An omitted model is held to
+        # `allowed` as a named one is (entitlements._owner_key_config).
         remembered = _recheck_defaults(user.id).get(body.check)
-        model = remembered if remembered in allowed else model_choice.DEFAULT_OPENAI_MODEL
+        preferred = (remembered, model_choice.DEFAULT_OPENAI_MODEL, *allowed)
+        model = next((m for m in preferred if m in allowed), None)
+        if model is None:
+            raise refuse(
+                503, "NO_SERVER_KEY", "no server key for a model you can run a re-check on"
+            )
     provider = registry.provider_of(model) or "openai"
     key = routing.server_key(provider)
     if not key:
