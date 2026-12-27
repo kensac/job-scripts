@@ -137,6 +137,18 @@ def test_the_next_recent_postings_page_keeps_both_tied_checks(client, admin_head
     assert pages[-1]["page_info"]["end_cursor"] is not None
 
 
+def test_a_run_of_equal_times_longer_than_the_window_is_read_in_url_order():
+    """Answers written in one transaction share a time. The page is the
+    lowest urls of the whole run, not of the part a window happened to read."""
+    db.execute(
+        "INSERT INTO ai_queries(url,created_at,status) "
+        "SELECT 'https://tie.test/'||lpad(i::text, 3, '0'), '2026-01-01', 'passed' "
+        "FROM generate_series(1,300) i ORDER BY md5(i::text)"
+    )
+    page = posting_inspection.list_jobs(first=50, user=None)
+    assert [row.url for row in page.nodes] == [f"https://tie.test/{i:03d}" for i in range(1, 51)]
+
+
 def test_a_check_after_the_cursor_neither_repeats_nor_drops_a_posting(client, admin_headers):
     """A posting already shown that is checked again moves above the cursor,
     so the pages after it do not show it a second time."""
