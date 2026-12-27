@@ -1,6 +1,7 @@
 import { commitControl, setNative, until } from "./dom";
 import { alternatives } from "./alternatives";
 import { bestPlace } from "./places";
+import { formatDate, parseDate } from "./table.js";
 // Lever's hosted application form (jobs.lever.co/<company>/<id>/apply).
 // Plain HTML, measured 2026-09-07: one .application-question per field
 // with a .application-label; text and email inputs by name (name, email,
@@ -141,14 +142,9 @@ export function createAdapter(context) {
     return true;
   }
   const year = (s) => (String(s || "").match(/\d{4}/) || [null])[0];
-  const mmddyyyy = (s) => {
-    const t = String(s || "").trim();
-    let m = t.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/);
-    if (m) return `${m[2].padStart(2, "0")}/${(m[3] || "01").padStart(2, "0")}/${m[1]}`;
-    m = t.match(/^(\d{1,2})\/(\d{4})$/);
-    if (m) return `${m[1].padStart(2, "0")}/01/${m[2]}`;
-    return t;
-  };
+  // parseDate reads a date that names no month ("2026", "Fall 2026") as January.
+  const namesMonth = (s) => parseDate(s)?.month > 1 || /\bjan|\b0?1\b/i.test(s);
+  const mmddyyyy = (s) => (namesMonth(s) && formatDate("MM/DD/YYYY", s)) || String(s || "").trim();
   const rows = (kind) => ((context.profile)[kind] || []).filter((r) => r && (r.school || r.company));
 
   function fillCards(kind) {
@@ -166,8 +162,10 @@ export function createAdapter(context) {
         const y1 = year(row.start);
         const y2 = year(row.end);
         put(cardControl(block, /^years/), y1 && y2 ? String(Math.max(0, y2 - y1)) : null);
-        const done = y2 && new Date(+y2, 11, 31) <= new Date();
-        put(cardControl(block, /^graduated/), y2 ? (done ? "Yes" : "No") : null);
+        const end = parseDate(row.end);
+        // Graduated once the end month is over, or December when none is named (day 0 is the last of the month before).
+        const month = namesMonth(row.end) ? end?.month : 12;
+        put(cardControl(block, /^graduated/), end && (new Date(+end.year, month, 0) <= new Date() ? "Yes" : "No"));
       } else {
         filled = put(cardControl(block, /^(company|employer|name)/), row.company) || filled;
         put(cardControl(block, /^(title|position)/), row.title);
