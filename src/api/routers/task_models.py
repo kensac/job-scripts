@@ -339,7 +339,9 @@ def _candidate_view(
 
 def _view(purpose: str, health: dict[str, BatchHealth]) -> TaskModel:
     shape = task_config.configured_shape(SHAPES[purpose])
-    override = _override(purpose)
+    # The latest decision is the override, so the history read answers both.
+    recent_changes = _history(purpose, RECENT_CHANGES)
+    override = recent_changes[0].model if recent_changes else None
     candidacies = candidates_for(shape)
     current_model = _running_model(shape, override)
     current_cycle = next(
@@ -381,7 +383,7 @@ def _view(purpose: str, health: dict[str, BatchHealth]) -> TaskModel:
             max_output_tokens=shape.max_output_tokens,
             batched=shape.batched,
         ),
-        recent_changes=_history(purpose, RECENT_CHANGES),
+        recent_changes=recent_changes,
     )
 
 

@@ -8,6 +8,7 @@ would fail mid-batch after the money was spent.
 
 from __future__ import annotations
 
+import psycopg
 import pytest
 
 from api import db, task_config
@@ -174,6 +175,21 @@ class TestOneShape:
         assert sorted(element) == sorted(single) == sorted(put)
         assert "recent_changes" in single
         assert single["purpose"] == "comp"
+
+    def test_a_task_view_reads_its_decisions_once(self, client, admin_headers, monkeypatch):
+        """The override is the latest of the decisions the view already
+        lists, so the list of every task costs one history read a task."""
+        statements: list[str] = []
+        execute = psycopg.Cursor.execute
+
+        def recording(cursor, query, *args, **kwargs):
+            statements.append(str(query))
+            return execute(cursor, query, *args, **kwargs)
+
+        _put(client, admin_headers, "requirements", model="gpt-5-nano")
+        monkeypatch.setattr(psycopg.Cursor, "execute", recording)
+        assert _get(client, admin_headers)["override"] == "gpt-5-nano"
+        assert len([s for s in statements if "task_model_overrides" in s]) == 1
 
 
 class TestOrdering:
