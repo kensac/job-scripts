@@ -170,7 +170,7 @@ async def fetch_page(url: str) -> tuple[str | None, bool]:
     if content:
         metrics.SCRAPES.labels("ok").inc()
         return content, landed_elsewhere
-    metrics.SCRAPES.labels("ok" if content else "empty").inc()
+    metrics.SCRAPES.labels("empty").inc()
     return content, False
 
 
