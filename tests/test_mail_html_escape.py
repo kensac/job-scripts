@@ -1,4 +1,4 @@
-"""Scraped text reaches mail HTML as text, never as markup."""
+"""Text and links reach mail HTML escaped, never as markup."""
 
 from __future__ import annotations
 
@@ -56,6 +56,12 @@ def test_a_health_alert_escapes_its_message(monkeypatch):
     alert = {"severity": "warn", "message": "source <img src=x> stopped"}
     body = _html(monkeypatch, lambda: outbound_mail.send_health_alert("a@example.com", [alert]))
     assert "<img" not in body and "&lt;img src=x&gt;" in body
+
+
+def test_an_invite_escapes_its_link(monkeypatch):
+    link = "https://jobs.example.test/?a=1&copy=2"
+    body = _html(monkeypatch, lambda: outbound_mail.send_invite("p@example.com", link))
+    assert 'href="https://jobs.example.test/?a=1&amp;copy=2"' in body
 
 
 def test_a_digest_links_under_the_instance_url(monkeypatch):
