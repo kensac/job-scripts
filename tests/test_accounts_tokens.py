@@ -62,6 +62,14 @@ def test_the_list_shows_names_and_last_use_but_never_the_token(client):
     assert second["id"] != first["id"]
 
 
+def test_a_token_name_is_trimmed_and_a_blank_one_is_refused(client):
+    csrf = _browser(client, [])
+    assert _mint(client, csrf, "  Laptop  ")["name"] == "Laptop"
+    blank = client.post("/v1/auth/tokens", json={"name": "   "}, headers=csrf)
+    assert blank.status_code == 422
+    assert [r["name"] for r in db.query("SELECT name FROM access_tokens")] == ["Laptop"]
+
+
 def test_a_revoked_token_stops_working(client):
     csrf = _browser(client, [])
     minted = _mint(client, csrf)
