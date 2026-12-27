@@ -196,6 +196,14 @@ def test_a_config_filter_selects_urls_and_reports_every_check_on_them(client, ad
     assert filtered["nodes"] == unfiltered["nodes"]
 
 
+def test_search_ignores_case_like_every_other_admin_search(client, admin_headers):
+    _seed_three_checked_postings()
+    found = client.get(
+        "/v1/admin/jobs", params={"q": "alpha", "first": 50}, headers=admin_headers
+    ).json()
+    assert [n["url"] for n in found["nodes"]] == ["https://x.test/a"]
+
+
 def test_verdict_tabs_walk_the_window_and_match_the_grouped_read():
     """Passed and Rejected read the newest-first window and check each url's
     whole history; the answer is the one the grouped HAVING read gives."""
