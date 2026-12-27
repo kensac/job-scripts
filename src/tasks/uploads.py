@@ -28,12 +28,22 @@ class UploadedJob(BaseModel):
 async def handle_extract_upload(payload: dict[str, Any]) -> None:
     """Fills in a submitted posting's company, title, locations and terms
     from its page, read on the submitter's model and budget; the posting is
-    marked failed when the page or the extraction yields nothing."""
+    marked failed when the task raises, whatever stopped it."""
     job = db.query_one_as(
         UploadedJob, "SELECT id, url, company, title FROM jobs WHERE id = %s", (payload["job_id"],)
     )
     if not job:
         raise LookupError("unknown job")
+    try:
+        await _extract(job, payload)
+    except Exception:
+        # A task that ended with its upload still pending reads as extracting
+        # for good. A retry that succeeds marks it done.
+        catalog.set_extraction_status(job.id, "failed")
+        raise
+
+
+async def _extract(job: UploadedJob, payload: dict[str, Any]) -> None:
     _, cfg = load_config(payload["user_id"])
 
     content = None if payload.get("force") else get_content(job.url)
@@ -45,7 +55,6 @@ async def handle_extract_upload(payload: dict[str, Any]) -> None:
             context="upload",
         )
     if not content:
-        catalog.set_extraction_status(job.id, "failed")
         raise RuntimeError("could not extract page content")
 
     with booking.record_parse_failures(payload["user_id"], cfg.key_source, "extract", cfg.model):
@@ -68,6 +77,5 @@ async def handle_extract_upload(payload: dict[str, Any]) -> None:
         usage,
     )
     if not parsed:
-        catalog.set_extraction_status(job.id, "failed")
         raise RuntimeError("extraction returned no parsed output")
     catalog.record_extraction(job.id, parsed.company, parsed.title, parsed.locations, parsed.terms)
