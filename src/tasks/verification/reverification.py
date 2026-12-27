@@ -101,17 +101,22 @@ def _reuse_unchanged(model: str, fetched: list[tuple[str, str]], jobs: dict[str,
     return {row["url"] for row in rows}
 
 
-def _newer_evidence(result: BatchResult, check: str) -> bool:
-    """Something decided this check after the batch was submitted, so the
-    batch's answer is stale on arrival and must not overwrite it."""
+def _newer_evidence(result: BatchResult) -> bool:
+    """Something decided closed or clearance after the batch was submitted,
+    so the batch's answer is stale on arrival and must not overwrite it.
+
+    Stale on one axis is stale on both: the guard is about the page text
+    being older than somebody else's, not about which question was asked of
+    it. A parked batch that lost the race on closed must not write a
+    clearance verdict from the same old page."""
     if not result.batch_id:
         return False
     return bool(
         db.query_one(
             "SELECT 1 FROM verdicts q JOIN ai_batches b ON b.provider_batch_id = %s "
-            "WHERE q.url = %s AND q.check_type = %s "
+            "WHERE q.url = %s AND q.check_type IN ('closed', 'clearance') "
             "AND q.created_at > b.submitted_at LIMIT 1",
-            (result.batch_id, result.custom_id, check),
+            (result.batch_id, result.custom_id),
         )
     )
 
@@ -132,11 +137,7 @@ def _record_reverify_results(task_id: int, results: list[BatchResult]) -> int:
             if res.error or not res.text:
                 receipt.outcome = "failed"
                 continue
-            # Stale on one axis is stale on both: the guard is about the page
-            # text being older than somebody else's, not about which question
-            # was asked of it. A parked batch that lost the race on closed
-            # must not write a clearance verdict from the same old page.
-            if any(_newer_evidence(res, check) for check in ("closed", "clearance")):
+            if _newer_evidence(res):
                 receipt.outcome = "superseded"
                 continue
             try:
