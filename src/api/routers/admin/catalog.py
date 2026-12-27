@@ -215,7 +215,9 @@ def list_locations(
     )
 
 
-@router.put("/locations/{text}")
+# The string is the rest of the path: a location can hold a slash ("NYC/SF"),
+# and the server decodes %2F before it matches a route.
+@router.put("/locations/{text:path}")
 def put_location(
     text: str, body: LocationPut, user: AuthedUser = Depends(require_admin)
 ) -> PlacedLocation:

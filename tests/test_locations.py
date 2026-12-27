@@ -205,6 +205,18 @@ def test_admin_locations_is_a_connection_over_what_the_filters_keep(client, admi
     ]
 
 
+def test_an_administrator_places_a_string_that_holds_a_slash(client, admin_headers):
+    placed = client.put(
+        "/v1/admin/locations/NYC%2FSF",
+        json={"country": "US", "region": "NY"},
+        headers=admin_headers,
+    )
+    assert placed.status_code == 200, placed.text
+    assert placed.json()["text"] == "NYC/SF" and placed.json()["model"] == "admin"
+    row = db.query_one("SELECT country, region FROM locations WHERE text = 'NYC/SF'")
+    assert (row["country"], row["region"]) == ("US", "NY")
+
+
 def test_a_cursor_from_another_location_query_is_refused(client, admin_headers):
     for i in range(3):
         locations.store(f"Town {i}", locations.LocationExtract(country="US"), "t")
