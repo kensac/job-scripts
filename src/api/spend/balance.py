@@ -111,6 +111,11 @@ def _headroom(
             f"{label} is ${float(amount):.2f}: {runway:.1f} days at the last seven days' "
             f"${float(rate):.2f} a day, under the {alert_days}-day alert."
         )
+    elif not ends_with_money_kept and days_to_end is not None and days_to_end < 0:
+        message = (
+            f"{label} is ${float(amount):.2f} and expired on {ends_on}; "
+            "what was not spent by then is lost."
+        )
     elif not ends_with_money_kept and days_to_end is not None and days_to_end < alert_days:
         message = (
             f"{label} is ${float(amount):.2f} and expires on {ends_on}, in {days_to_end} days; "
