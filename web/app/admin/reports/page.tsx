@@ -171,11 +171,14 @@ export default function ReportsPage() {
               ? nodes.map((r) => (r.id === id ? { ...r, status: action } : r))
               : nodes.filter((r) => r.id !== id),
           )
+          // Its row left this tab, so the drawer's link goes with it:
+          // left in the URL it reads as a link to a report not found.
+          if (status !== 'all' && id === openId) setOpenId(null)
         })
         .catch(() => toast.error('could not update the report'))
         .finally(() => setBusy(null))
     },
-    [list, status],
+    [list, status, openId, setOpenId],
   )
 
   const open = useMemo(
