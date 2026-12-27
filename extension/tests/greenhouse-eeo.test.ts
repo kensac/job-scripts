@@ -162,3 +162,15 @@ test("an answer no option names is reported unfilled, the menu closed", async ()
   operation.finish();
   await window.happyDOM.close();
 });
+
+test("an answer is the option that begins with it as a word, not one that begins with its letters", async () => {
+  const { window, context, operation, doc } = stubhub();
+  doc.getElementById("eeo")!.append(select(doc, "school", "School", ["Mitchell College", "MIT (Massachusetts Institute of Technology)"]));
+  const adapter = greenhouse(context);
+  operation.start();
+  const school = (await adapter.read()).find((f) => f.key === "school")!;
+  assert.equal(await adapter.fill(school, "MIT", null), true);
+  assert.equal(adapter.current(school), "MIT (Massachusetts Institute of Technology)");
+  operation.finish();
+  await window.happyDOM.close();
+});
