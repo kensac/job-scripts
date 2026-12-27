@@ -57,14 +57,19 @@ test("each profile row fills the entry its add created, wherever the page puts i
     });
     list.prepend(li);
   });
-  page.context.profile = { experience: [{ company: "Acme", title: "Engineer" }, { company: "Globex", title: "Analyst" }] };
+  // Two roles at one employer are two entries.
+  page.context.profile = { experience: [{ company: "Acme", title: "Engineer" }, { company: "Globex", title: "Analyst" }, { company: "Acme", title: "Intern" }] };
   const adapter = createTableAdapter(entries, page.context)!;
   const [field] = await adapter.read();
   page.operation.start();
-  assert.equal(await adapter.fill(field!, "2 entries", null), true);
+  assert.equal(await adapter.fill(field!, "3 entries", null), true);
+  const filled = ["Intern at Acme", "Analyst at Globex", "Engineer at Acme"];
+  assert.deepEqual([...list.children].map(li => li.textContent), filled);
+  assert.equal(adapter.current(field!), "3 entries");
+  // Filled again, every row is already listed.
+  assert.equal(await adapter.fill(field!, "3 entries", null), false);
+  assert.deepEqual([...list.children].map(li => li.textContent), filled);
   page.operation.finish();
-  assert.deepEqual([...list.children].map(li => li.textContent), ["Analyst at Globex", "Engineer at Acme"]);
-  assert.equal(adapter.current(field!), "2 entries");
   page.close();
 });
 

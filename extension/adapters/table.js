@@ -689,7 +689,8 @@ export function createTableAdapter(bundled, context) {
   }
 
   // One entry per profile row. A row the page already lists (its school or
-  // company in a saved entry) is left as it is. Otherwise the row takes an
+  // company in a saved entry) is left as it is; each saved entry stands for
+  // one row, as two roles may share an employer. Otherwise the row takes an
   // open editor not yet used, or the entry an add creates: the one that was
   // not there before, wherever the page puts it (Workable opens its editor
   // above the entries already saved). A control that already holds a value
@@ -701,14 +702,16 @@ export function createTableAdapter(bundled, context) {
     // What one of an editor's boxes holds.
     const holding = (entry, key) => (spec.fields[key] ? clean(entryHolds(entry, fieldSpecs(spec.fields[key])[0])).toLowerCase() : "");
     const rows = (context.profile[spec.fact] || []).filter((row) => row && (row.school || row.company));
+    const nameOf = (row) => clean(row.school || row.company).toLowerCase();
     const used = new Set();
     let wrote = false;
-    for (const row of rows) {
+    for (const [i, row] of rows.entries()) {
       await operation.checkpoint();
       const scope = root() || document;
-      const name = clean(row.school || row.company).toLowerCase();
+      const name = nameOf(row);
       const entries = selectAll(spec.list, scope);
-      if (entries.some((e) => !editable(e) && textOf(e).toLowerCase().includes(name))) continue;
+      const saved = entries.filter((e) => !editable(e) && textOf(e).toLowerCase().includes(name));
+      if (saved.length > rows.slice(0, i).filter((r) => nameOf(r).includes(name)).length) continue;
       // An open editor whose school or company is this row's is its own
       // (Dayforce opens one per role it read from the resume), the one
       // with this row's title too first, as one may work somewhere twice;
