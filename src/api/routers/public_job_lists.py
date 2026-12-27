@@ -281,7 +281,9 @@ def _not_modified(if_none_match: str | None, etag: str, response: Response) -> R
     """A 304 when the client already holds `etag`; otherwise None, with the
     ETag and cache headers set on `response`."""
     headers = {"ETag": etag, "Cache-Control": _REVALIDATE}
-    if etag in csv(if_none_match):
+    # If-None-Match compares weakly (RFC 9110 13.1.2): a proxy that compresses
+    # the response sends the ETag on as W/"...", and the browser sends that back.
+    if etag in (tag.removeprefix("W/") for tag in csv(if_none_match)):
         return Response(status_code=304, headers=headers)
     response.headers.update(headers)
     return None
