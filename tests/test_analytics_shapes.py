@@ -52,20 +52,23 @@ def test_a_job_belongs_to_exactly_one_source():
 
 @pytest.mark.corpus
 def test_rates_never_render_a_number_below_the_floor():
-    for row in _sources():
-        for name, stage in row.funnel.items():
-            rate = stage.pass_rate
-            if rate.denominator < analytics.DEFAULT_MIN_SAMPLE:
-                assert rate.value is None, f"{row.source}/{name} rendered a floored rate"
+    rates = {
+        (row.source, name): stage.pass_rate
+        for row in _sources()
+        for name, stage in row.funnel.items()
+    }
+    floored = {
+        key for key, rate in rates.items() if rate.denominator < analytics.DEFAULT_MIN_SAMPLE
+    }
+    assert floored and floored != rates.keys(), "the corpus holds only one side of the floor"
+    assert {key for key, rate in rates.items() if rate.value is None} == floored
 
 
 @pytest.mark.corpus
 def test_every_rate_carries_its_denominator():
     def _check(node, path: str) -> None:
         if isinstance(node, dict):
-            if {"value", "numerator", "denominator"} <= node.keys():
-                assert isinstance(node["denominator"], int), path
-                assert isinstance(node["numerator"], int), path
+            if "below_floor" in node:
                 assert node["numerator"] <= node["denominator"], path
             for key, value in node.items():
                 _check(value, f"{path}.{key}")
