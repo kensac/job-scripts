@@ -155,7 +155,7 @@ test("an editor is a row's only by its own company box, and a second role there 
     '</ul><button id="add">Add</button></body></html>');
   const doc = page.document;
   doc.getElementById("add")!.addEventListener("click", () => { doc.getElementById("jobs")!.insertAdjacentHTML("beforeend", editor("", "", "")); });
-  page.context.profile = { experience: [{ company: "Google", title: "SRE", description: "Kept it up" }, { company: "Vitro", title: "Developer", description: "Built it" }] };
+  page.context.profile = { experience: [{ company: "Google", title: "SRE", description: "Kept it up" }, { company: "Vitro", title: "Developer", description: "Built it | Ran it" }] };
   const adapter = createTableAdapter(demo, page.context)!;
   const [field] = await adapter.read();
   page.operation.start();
@@ -163,7 +163,7 @@ test("an editor is a row's only by its own company box, and a second role there 
   page.operation.finish();
   const rows = [...doc.querySelectorAll("#jobs > li")].map(li => [(li.querySelector(".company") as HTMLInputElement).value, (li.querySelector("textarea") as HTMLTextAreaElement).value]);
   // Google is not Acme's editor for naming Google in its text: it gets one of its own.
-  assert.deepEqual(rows, [["Acme", "Moved services to Google Cloud"], ["Vitro", ""], ["Vitro", "Built it"], ["Google", "Kept it up"]]);
+  assert.deepEqual(rows, [["Acme", "Moved services to Google Cloud"], ["Vitro", ""], ["Vitro", "Built it | Ran it"], ["Google", "Kept it up"]]);
   page.close();
 });
 

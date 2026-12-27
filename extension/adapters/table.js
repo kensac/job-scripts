@@ -669,7 +669,8 @@ export function createTableAdapter(bundled, context) {
       return true;
     }
     if (field._picker) return pick(field, el, value);
-    const text = alternatives(value)[0] ?? "";
+    // Prose keeps a "|" of its own; any other box takes the first alternative.
+    const text = field.kind === "long" ? String(value ?? "") : (alternatives(value)[0] ?? "");
     // A number typed over the dialing code a phone box was drawn with is
     // read as one of its own (Recruitee's "+1" and "5550100199" made
     // "+55 501 001 99", Brazil, 2026-12-06): the code stays in front.
@@ -737,7 +738,7 @@ export function createTableAdapter(bundled, context) {
           if (value === null) continue;
           const el = selectFirst(controlOf(control), entry, true);
           if (!el || ((el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.type !== "checkbox" && entryHolds(entry, control))) continue;
-          wrote = (await put({ kind: "text", _picker: typeof control === "string" ? null : control.picker || null }, el, value, null)) || wrote;
+          wrote = (await put({ kind: key === "description" ? "long" : "text", _picker: typeof control === "string" ? null : control.picker || null }, el, value, null)) || wrote;
         }
       }
       if (spec.save) {
