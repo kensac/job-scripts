@@ -199,8 +199,18 @@ def login(body: LoginBody, request: Request, response: Response) -> CurrentSessi
     _require_password_sign_in(identity["user_id"])
     if identity["awaiting_verification"]:
         raise refuse(403, "EMAIL_UNVERIFIED", "follow the link mailed to this address first")
-    passwords.record_sign_in(identity["id"], identity["password_hash"], body.password)
-    return start_session(request, response, identity["user_id"])
+    with db.transaction():
+        # The lock is held until the session exists: a password replaced since
+        # it was checked refuses this sign-in, and one replaced later finds
+        # this session and ends it (api.accounts.passwords.replace).
+        held = db.query_one(
+            "SELECT password_hash FROM user_identities WHERE id = %s FOR UPDATE",
+            (identity["id"],),
+        )
+        if held is None or held["password_hash"] != identity["password_hash"]:
+            raise refuse(401, "INVALID_CREDENTIALS", "email or password is wrong")
+        passwords.record_sign_in(identity["id"], identity["password_hash"], body.password)
+        return start_session(request, response, identity["user_id"])
 
 
 @router.post("/auth/password", responses=SIGN_IN_REFUSALS)
