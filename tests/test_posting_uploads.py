@@ -3,11 +3,16 @@ is frozen."""
 
 from __future__ import annotations
 
+import asyncio
+
+import pytest
+
 from api import db
 from api.board import person_state, visibility
 from api.posting_path import assembly as path_assembly
 from core import catalog
 from core.fetching.posting import JobPosting
+from tasks import uploads
 from tests.factories.jobs import make_job
 from tests.factories.users import make_user
 
@@ -29,6 +34,22 @@ def test_every_upload_state_write_reaches_posting_uploads():
     assert _uploads() == {job_id: (uid, "pending")}
     catalog.record_extraction(job_id, "Acme", "Engineer", [], [])
     assert _uploads() == {job_id: (uid, "done")}
+
+
+def test_an_extraction_that_raises_leaves_the_upload_failed(monkeypatch):
+    """Only the two empty results marked the upload failed. Any other error
+    failed the task and left the upload pending, which the board shows as
+    still extracting."""
+    uid = make_user()
+    job_id = catalog.add_upload("https://x.test/raises", "https://x.test/raises", uid)["id"]
+
+    def no_config(user_id):
+        raise RuntimeError("no model for this person")
+
+    monkeypatch.setattr(uploads, "load_config", no_config)
+    with pytest.raises(RuntimeError, match="no model for this person"):
+        asyncio.run(uploads.handle_extract_upload({"job_id": job_id, "user_id": uid}))
+    assert _uploads() == {job_id: (uid, "failed")}
 
 
 def test_saving_a_catalog_posting_or_reparsing_one_writes_no_upload():
