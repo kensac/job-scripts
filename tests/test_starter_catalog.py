@@ -107,6 +107,24 @@ def test_a_board_already_read_is_kept_and_a_taken_name_is_not_reused(client, adm
     assert named.name not in group["members"]
 
 
+def test_the_bundle_takes_the_switched_on_reader_over_a_switched_off_copy(client, admin_headers):
+    """The copy holds the catalog's own name, and pulls nothing."""
+    board = starter_catalog.starter_boards()[0]
+    db.execute(
+        "INSERT INTO sources (name, listings_url, active) VALUES (%s, %s, false), ('keeper', %s, true)",
+        (board.name, board.listings_url, board.listings_url),
+    )
+
+    response = client.post("/v1/admin/sources/starter-catalog", headers=admin_headers)
+    assert response.status_code == 200
+    entry = next(e for e in response.json()["entries"] if e["name"] == board.name)
+    assert (entry["status"], entry["source"]) == ("present", "keeper")
+    group = db.query_one(
+        "SELECT members FROM source_groups WHERE name = %s", (starter_catalog.BUNDLE,)
+    )
+    assert "keeper" in group["members"] and board.name not in group["members"]
+
+
 def test_only_an_admin_reads_or_adds_the_catalog(client, user_headers):
     assert client.get("/v1/admin/sources/starter-catalog", headers=user_headers).status_code == 403
     assert client.post("/v1/admin/sources/starter-catalog", headers=user_headers).status_code == 403
