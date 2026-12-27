@@ -180,8 +180,6 @@ def _rejection(shape: TaskShape, name: str, declared: Model | None, provider: st
             f"caps output at {declared.output.max_output_tokens} tokens, "
             f"task asks for {shape.max_output_tokens}"
         )
-    if estimate_cost_usd(name, 1, 1) is None:
-        return "has no published rates, so its spend could not be reported"
     return ""
 
 
