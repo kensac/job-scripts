@@ -27,6 +27,14 @@ jobs:
   # Renovate update or a merge queue batch is never a release note, so either
   # gets changelog:skip here, by the branch prefix each one pushes from.
   changelog:
+    # A label event counts only when the label is a changelog one: the merge
+    # queue's label and the path labels change nothing here. Nor does an
+    # edit. A push still runs it, so that a missing label shows on the head
+    # commit.
+    if: >-
+      contains(fromJSON('["opened", "reopened", "synchronize"]'), github.event.action)
+      || (contains(fromJSON('["labeled", "unlabeled"]'), github.event.action)
+          && startsWith(github.event.label.name, 'changelog:'))
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
