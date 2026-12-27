@@ -40,6 +40,10 @@ class GmailError(RuntimeError):
     """The provider failed in a way the caller should surface, not swallow."""
 
 
+class NotFound(GmailError):
+    """Gmail has nothing at the path asked for."""
+
+
 def _get(path: str, token: str, **params: Any) -> dict[str, Any]:
     try:
         resp = requests.get(
@@ -55,6 +59,8 @@ def _get(path: str, token: str, **params: Any) -> dict[str, Any]:
         # must reach the caller as the reconnect signal rather than as a
         # generic provider error that a retry would paper over.
         raise NeedsReconnect("gmail rejected the access token")
+    if resp.status_code == 404:
+        raise NotFound(f"gmail 404: {path}")
     if resp.status_code >= 400:
         raise GmailError(f"gmail {resp.status_code}: {resp.text[:200]}")
     return resp.json()
@@ -167,3 +173,18 @@ def list_message_page(
 def fetch_message(user_id: int, message_id: str) -> ImportedMessage:
     token = grants.get_access_token(user_id)
     return to_imported(_get(f"/messages/{message_id}", token, format="full"))
+
+
+def fetch_messages(user_id: int, message_ids: list[str]) -> list[ImportedMessage]:
+    """The listed messages that still exist.
+
+    A message deleted for good after it was listed answers 404 from then on.
+    Raised, that kept a reconciliation cursor on the id forever, since the
+    cursor only moves past ids that were read."""
+    found: list[ImportedMessage] = []
+    for message_id in message_ids:
+        try:
+            found.append(fetch_message(user_id, message_id))
+        except NotFound:
+            logger.info("gmail message %s for user %s no longer exists", message_id, user_id)
+    return found

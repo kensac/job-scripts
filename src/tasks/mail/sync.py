@@ -97,7 +97,7 @@ def _sync_one(task_id: int, user_id: int) -> None:
     while pages_left and stored < limit:
         ids, next_token = gmail.list_message_page(user_id, page_token=page_token, after=after)
         pages_left -= 1
-        messages = [gmail.fetch_message(user_id, message_id) for message_id in ids]
+        messages = gmail.fetch_messages(user_id, ids)
         stored += _store_unseen(user_id, messages, limit - stored)
         set_progress(task_id, stored, limit, "gmail sync")
         if not next_token:
@@ -171,7 +171,7 @@ def _read_pending(
     drops them from the cursor. Returns how many ids were read, and whether
     that finished the traversal."""
     batch_ids = pending[:limit]
-    messages = [gmail.fetch_message(user_id, message_id) for message_id in batch_ids]
+    messages = gmail.fetch_messages(user_id, batch_ids)
     _store_unseen(user_id, messages, len(messages))
     remaining = pending[len(batch_ids) :]
     advanced = db.execute_count(
