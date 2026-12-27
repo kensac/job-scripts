@@ -118,7 +118,8 @@ async def _poll(task: dict[str, Any], straggler_seconds: int) -> _Polled:
     if len(finished) == len(ids):
         resume_parked(task["id"])
         return "resumed"
-    overdue = _past_window(ids)
+    ages = _ages("provider_batch_id = ANY(%s)", (ids,))
+    overdue = any(age > dispatch.completion_window_seconds(b) for b, age in ages.items())
     if not finished:
         # A provider batch yields nothing until it is terminal
         # (core.batch.dispatch.collect_finished_batches), so resuming here collects
@@ -134,7 +135,7 @@ async def _poll(task: dict[str, Any], straggler_seconds: int) -> _Polled:
             )
             return "expired"
         return "waiting"
-    if overdue or not _younger_than([b for b in ids if b not in finished], straggler_seconds):
+    if overdue or all(age >= straggler_seconds for b, age in ages.items() if b not in finished):
         resume_parked(task["id"])
         return "partial"
     return "waiting"
@@ -148,12 +149,6 @@ def _ages(where: str, params: tuple) -> dict[str, float]:
         params,
     )
     return {r["provider_batch_id"]: float(r["age"]) for r in rows}
-
-
-def _past_window(batch_ids: list[str]) -> bool:
-    """True when any of these batches is older than its own vendor's window."""
-    ages = _ages("provider_batch_id = ANY(%s)", (batch_ids,))
-    return any(age > dispatch.completion_window_seconds(bid) for bid, age in ages.items())
 
 
 _UNFINISHED_AND_ORPHANED = """status NOT IN ('completed', 'failed', 'expired', 'cancelled')
@@ -194,14 +189,3 @@ def _expire_orphans() -> int:
         (expired,),
     )
     return len(rows)
-
-
-def _younger_than(batch_ids: list[str], seconds: int) -> bool:
-    """True while any of these batches was submitted less than `seconds` ago."""
-    return bool(
-        db.query_one(
-            "SELECT 1 FROM ai_batches WHERE provider_batch_id = ANY(%s) "
-            "AND submitted_at > now() - make_interval(secs => %s) LIMIT 1",
-            (batch_ids, seconds),
-        )
-    )
