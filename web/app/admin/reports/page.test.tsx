@@ -18,10 +18,11 @@ vi.mock('../components/job-drawer', () => ({ JobDrawer: () => null }))
 
 const dom = domTest()
 
-it('opens a report from the keyboard without letting row actions open it', async () => {
+const serveReports = () =>
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: string | URL) => {
+    vi.fn(async (input: string | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') return Response.json({})
       if (String(input).includes(`${BASE_PATH}/admin/api/reports?`)) {
         return Response.json({
           nodes: [
@@ -49,6 +50,8 @@ it('opens a report from the keyboard without letting row actions open it', async
     }),
   )
 
+it('opens a report from the keyboard without letting row actions open it', async () => {
+  serveReports()
   await dom.render(<ReportsPage />)
   const row = document.querySelector('tbody tr[tabindex="0"]')
   expect(row).not.toBeNull()
@@ -69,4 +72,28 @@ it('opens a report from the keyboard without letting row actions open it', async
   expect(resolve).not.toBeUndefined()
   await act(async () => resolve?.click())
   expect(replace).not.toHaveBeenCalled()
+})
+
+it('drops the link to a report once resolving it takes it off the tab', async () => {
+  serveReports()
+  params.set('id', '7')
+  try {
+    await dom.render(<ReportsPage />)
+    replace.mockClear()
+    const resolve = Array.from(document.querySelectorAll('button'))
+      .filter((button) => button.textContent?.trim() === 'Resolve')
+      .at(-1)
+    expect(resolve).not.toBeUndefined()
+    await act(async () => {
+      resolve?.click()
+      await vi.waitFor(() =>
+        expect(replace).toHaveBeenCalledWith('/admin/reports', {
+          scroll: false,
+        }),
+      )
+    })
+    expect(document.querySelector('tbody tr[tabindex="0"]')).toBeNull()
+  } finally {
+    params.delete('id')
+  }
 })
