@@ -87,14 +87,14 @@ def test_an_oracle_search_past_its_window_is_a_partial_pull(monkeypatch):
 
 def test_an_oracle_walk_that_reads_a_row_twice_is_a_partial_pull(monkeypatch):
     """Newest first, a requisition posted mid-pull moves every row down one:
-    the walk reads the second row again where the third was, reaches the
-    count in rows, and never sees the third."""
+    the second page starts on the first page's last row, the walk reaches the
+    count in rows, and never sees the fourth."""
 
     def get(url, **kw):
         offset = int(url.split("offset=")[1].split(",")[0])
-        ids = {0: ["1", "2"], 2: ["2"]}[offset]
+        ids = {0: ["1", "2"], 2: ["2", "3"]}[offset]
         rows = [{"Id": i, "Title": f"Role {i}", "PrimaryLocation": "US"} for i in ids]
-        return _Resp({"items": [{"TotalJobsCount": 3, "requisitionList": rows}]})
+        return _Resp({"items": [{"TotalJobsCount": 4, "requisitionList": rows}]})
 
     monkeypatch.setattr(client.session, "get", get)
     with pytest.raises(PartialPull) as raised:
@@ -103,7 +103,7 @@ def test_an_oracle_walk_that_reads_a_row_twice_is_a_partial_pull(monkeypatch):
             "recruitingCEJobRequisitions?siteNumber=CX_1",
             "Acme",
         )
-    assert [p.title for p in raised.value.postings] == ["Role 1", "Role 2"]
+    assert [p.title for p in raised.value.postings] == ["Role 1", "Role 2", "Role 3"]
 
 
 # The <base> of Carnival's careers site, 2026-12-14: its URL names the site
