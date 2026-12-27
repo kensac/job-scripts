@@ -15,7 +15,7 @@ import { type TaskEvent } from '@/lib/jobs/tracker/realtime'
 export function useAdminLive(
   onActivity: () => void,
   { debounceMs = 2500 }: { debounceMs?: number } = {},
-): { live: boolean; lastEvent: TaskEvent | null } {
+): { live: boolean } {
   const { data, state, gaps } = useLiveFeed<TaskEvent>('admin')
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const cbRef = useRef(onActivity)
@@ -38,5 +38,5 @@ export function useAdminLive(
     }
   }, [])
 
-  return { live: state === 'live', lastEvent: data }
+  return { live: state === 'live' }
 }

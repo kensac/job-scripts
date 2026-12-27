@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { domTest } from '@/tests/dom'
 import AdminSourcesPage from './page'
@@ -9,7 +10,14 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/sources',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
-vi.mock('../ui/live', () => ({ useAdminLive: () => ({ live: false }) }))
+type OnEvent = (event: unknown) => void
+const feed = vi.hoisted(() => ({ onEvent: undefined as OnEvent | undefined }))
+vi.mock('@/hooks/useLiveFeed', () => ({
+  useLiveFeed: (...args: [string, { onEvent: OnEvent }]) => {
+    feed.onEvent = args[1].onEvent
+    return { data: null, state: 'live', gaps: 0 }
+  },
+}))
 vi.mock('../ui/views', () => ({ ViewBar: () => null }))
 vi.mock('./requests-tab', () => ({ RequestsTab: () => null }))
 vi.mock('./pulls-tab', () => ({ PullsTab: () => null }))
@@ -22,13 +30,18 @@ describe('admin sources ledger read', () => {
   beforeEach(() => {
     navigation.query = ''
   })
+  // What a pull answers with: the task started for each board.
+  const pulls = [
+    { source: 'acme', task_id: 1 },
+    { source: 'globex', task_id: 2 },
+  ]
   const fetcher = vi.fn((url: string) =>
     Promise.resolve({
       ok: true,
       status: 200,
       json: async () =>
         url.includes('admin-sources')
-          ? { sources: [], adminShape: true, groups: [] }
+          ? { sources: [], adminShape: true, groups: [], tasks: pulls }
           : { requests: [], requests_total: 0 },
     }),
   )
@@ -51,5 +64,22 @@ describe('admin sources ledger read', () => {
     vi.stubGlobal('fetch', fetcher)
     await dom.render(<AdminSourcesPage />)
     expect(ledgerReads()).toBe(1)
+  })
+
+  it('moves a pull bar for every event of a burst', async () => {
+    vi.stubGlobal('fetch', fetcher)
+    await dom.render(<AdminSourcesPage />)
+    await dom.click('Pull all now')
+    const pullEvent = (id: number, status: string) => ({
+      type: 'task',
+      task: { id, kind: 'ingest_source', status, progress: null, error: null },
+    })
+    // Both land before the page renders again.
+    await act(async () => {
+      feed.onEvent?.(pullEvent(1, 'done'))
+      feed.onEvent?.(pullEvent(2, 'failed'))
+    })
+    expect(dom.text()).toContain('acmedone')
+    expect(dom.text()).toContain('globexfailed')
   })
 })
