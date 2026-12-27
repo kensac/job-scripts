@@ -98,8 +98,9 @@ def schedule_ingest_cycle() -> None:
     is paused (api.ai_pause) nothing that pays a model is enqueued; the non-AI
     work around it keeps its schedule."""
     now = datetime.datetime.now(datetime.UTC)
-    cycle = _bucket_label(now, INGEST_INTERVAL_MINUTES.read())
-    _schedule_source_pulls(now, cycle)
+    minutes = INGEST_INTERVAL_MINUTES.read()
+    cycle = _bucket_label(now, minutes)
+    _schedule_source_pulls(now, cycle, minutes)
     _schedule_storage_upkeep(cycle)
     _schedule_board_recomputes(now)
     _managed_board_schedule_attempts.intersection_update(
@@ -129,7 +130,7 @@ def schedule_ingest_cycle() -> None:
     enqueue("fetch_missing_content", {"cycle": cycle}, dedupe_key=f"content:{cycle}")
 
 
-def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
+def _schedule_source_pulls(now: datetime.datetime, cycle: str, minutes: int) -> None:
     """One ingest_source task for each active source that is due, within the
     cycle's budget (api.sources.pull_budget).
 
@@ -223,7 +224,6 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     due = [source for source in due if source["name"] not in backing_off]
     if not due:
         return
-    minutes = INGEST_INTERVAL_MINUTES.read()
     remaining = pull_budget.cycle_budget(minutes) - pull_budget.spent(
         cycle, _bucket_start(now, minutes)
     )

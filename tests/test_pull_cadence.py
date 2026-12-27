@@ -211,6 +211,26 @@ def test_the_budget_limits_a_cycle_by_each_pulls_measured_time_and_counts_what_i
     assert len(_queued()) == 3
 
 
+def test_an_interval_saved_during_a_pass_does_not_change_that_pass(monkeypatch):
+    write_config("ingest_interval_minutes", 60)
+    write_config("ingest_slot_share", 1)  # one slot: 36 s an hour, 0.6 s a minute
+    make_worker()
+    for n in range(10):
+        _source(f"slow{n}", interval=3, requests=1)
+        _pulled(f"slow{n}", 4, seconds=12)
+    backing_off = queue.backing_off
+
+    def save_then_read(names):
+        write_config("ingest_interval_minutes", 1)
+        return backing_off(names)
+
+    monkeypatch.setattr(queue, "backing_off", save_then_read)
+    worker.schedule_ingest_cycle()
+
+    # The hour's budget under the hour's label; the minute's would take one.
+    assert len(_queued()) == 3
+
+
 def test_the_scheduler_puts_an_overdue_source_ahead_within_the_budget():
     write_config("ingest_interval_minutes", 60)
     write_config("ingest_slot_share", 1)  # 36 s a cycle

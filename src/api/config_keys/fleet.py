@@ -76,8 +76,6 @@ MODEL_FALLBACK_CHAINS = ConfigKey[FallbackChains](
     "weekly spend cap.",
 )
 
-# The scheduler buckets the hour by this, so it must divide 60 for every
-# bucket to be the same length.
 INGEST_INTERVAL_MINUTES = ConfigKey[int](
     key="ingest_interval_minutes",
     label="Scheduler interval",
