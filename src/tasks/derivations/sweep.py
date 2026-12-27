@@ -70,7 +70,6 @@ class Derivation:
     """
 
     kind: str
-    purpose: str
     noun: str
     per_cycle_key: str
     select: Callable[[int, dict[str, Any]], list[Row]]
