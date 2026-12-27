@@ -69,23 +69,6 @@ def _send(msg: EmailMessage) -> None:
         smtp.send_message(msg)
 
 
-def send_invite(to: str, invite_url: str) -> None:
-    msg = _new_message("You're invited to Job Tracker", to)
-    msg.set_content(
-        "You've been invited to Job Tracker, an AI-filtered job application tracker.\n\n"
-        f"Create your account here (link valid for 7 days):\n{invite_url}\n"
-    )
-    msg.add_alternative(
-        f"""<div style="font-family:Inter,system-ui,sans-serif;color:#0c0a08;max-width:560px">
-<p>You've been invited to <strong>Job Tracker</strong>, an AI-filtered job application tracker.</p>
-<p><a href="{invite_url}" style="color:#533afd">Create your account</a> (link valid for 7 days).</p>
-</div>""",
-        subtype="html",
-    )
-    _send(msg)
-    logger.info("invite sent")
-
-
 def _send_link(to: str, subject: str, lead: str, action: str, link: str, tail: str) -> None:
     msg = _new_message(subject, to)
     msg.set_content(f"{lead}\n\n{action}:\n{link}\n\n{tail}")
@@ -98,6 +81,18 @@ def _send_link(to: str, subject: str, lead: str, action: str, link: str, tail: s
         subtype="html",
     )
     _send(msg)
+
+
+def send_invite(to: str, invite_url: str) -> None:
+    _send_link(
+        to,
+        "You're invited to Job Tracker",
+        "You've been invited to Job Tracker, an AI-filtered job application tracker.",
+        "Create your account",
+        invite_url,
+        "The link is valid for 7 days.",
+    )
+    logger.info("invite sent")
 
 
 def send_email_verification(to: str, link: str) -> None:
