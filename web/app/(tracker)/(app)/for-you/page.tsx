@@ -487,7 +487,7 @@ export default function ForYouPage() {
       }
     },
   })
-  const { refresh } = list
+  const { refresh, remove } = list
   useEffect(() => {
     if (!restartPending) return
     setRestartPending(false)
@@ -514,9 +514,6 @@ export default function ForYouPage() {
   const [opened, setOpened] = useState<Set<number>>(new Set())
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [drawerJob, setDrawerJob] = useState<string | null>(null)
-  // Rows this visit took off the list: the served total counts them until
-  // the next read, so the header subtracts them rather than going stale.
-  const [removed, setRemoved] = useState(0)
 
   const loadStatuses = useCallback(() => {
     setStatusesFailed(false)
@@ -528,20 +525,6 @@ export default function ForYouPage() {
 
   const applied = appliedStatus(statuses)
   const notForMe = notForMeStatus(statuses)
-
-  const { update } = list
-  const drop = useCallback(
-    (jobId: number) => {
-      let dropped = false
-      update((nodes) => {
-        const next = nodes.filter((n) => n.job_id !== jobId)
-        dropped = next.length !== nodes.length
-        return next
-      })
-      if (dropped) setRemoved((n) => n + 1)
-    },
-    [update],
-  )
 
   const toggleIn = (
     set: React.Dispatch<React.SetStateAction<Set<number>>>,
@@ -576,7 +559,7 @@ export default function ForYouPage() {
           }${dated ? `, applied ${fmtDate(dated)}` : ''}.`,
         )
         // Touched now, so it no longer belongs on this page.
-        drop(rec.job_id)
+        remove(rec.job_id)
       } catch (e) {
         setRowErrors((prev) => ({
           ...prev,
@@ -588,7 +571,7 @@ export default function ForYouPage() {
         setBusyId(null)
       }
     },
-    [applied, drop],
+    [applied, remove],
   )
 
   // A status set from the drawer touches the posting just as the row's
@@ -596,9 +579,9 @@ export default function ForYouPage() {
   const onRowPatched = useCallback(
     (id: string, patch: JobPatch) => {
       if (!patch.status && !patch.hidden) return
-      drop(Number(id))
+      remove(Number(id))
     },
-    [drop],
+    [remove],
   )
 
   // A rebuild asked for and not yet answered; after it answers, the
@@ -622,7 +605,6 @@ export default function ForYouPage() {
       .finally(() => {
         setRebuilding(false)
         setRestarted(false)
-        setRemoved(0)
         refresh()
       })
   }, [refresh])
@@ -643,7 +625,7 @@ export default function ForYouPage() {
   const failedWithoutModel = ready && model === null && !!fitFailed
   const listed =
     !forbidden && !embeddingsOff && (!ready || (model !== null && !computing))
-  const total = list.total === null ? null : Math.max(0, list.total - removed)
+  const { total } = list
 
   // While a fit or the ranking after it is under way, ask the server how it
   // stands, without touching the rows being read; read the list again only
@@ -655,7 +637,6 @@ export default function ForYouPage() {
         .then((r) => {
           if (!r.training) {
             setRestarted(false)
-            setRemoved(0)
             refresh()
           }
         })
@@ -682,7 +663,6 @@ export default function ForYouPage() {
               <RefreshButton
                 onClick={() => {
                   setRestarted(false)
-                  setRemoved(0)
                   list.refresh()
                 }}
                 loading={list.refreshing}

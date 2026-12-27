@@ -104,6 +104,8 @@ interface Snapshot<T, B> {
   query: string
   nodes: T[]
   body: B | null
+  /** The latest response's `total_count`, less the rows removed since. */
+  total: number | null
   endCursor: string | null
   hasNextPage: boolean
   pages: number
@@ -144,6 +146,7 @@ function fresh<T, B>(query: string, previous: T[] | null): State<T, B> {
     query,
     nodes: [],
     body: null,
+    total: null,
     endCursor: null,
     hasNextPage: false,
     pages: 0,
@@ -199,6 +202,9 @@ export interface UseConnection<T, B> extends ListWindow {
   liveRefresh: () => void
   /** Edit the loaded rows in place (a row resolved, a row removed). */
   update: (edit: (nodes: T[]) => T[]) => void
+  /** Take out a row that no longer matches the query, and count it out of
+   *  `total` until the next response, whose own total leaves it out. */
+  remove: (key: string | number) => void
 }
 
 /**
@@ -278,6 +284,7 @@ export function useConnection<T, B extends Connection<T> = Connection<T>>({
             ...s,
             nodes,
             body,
+            total: body?.total_count ?? null,
             endCursor: body?.page_info?.end_cursor ?? null,
             hasNextPage: Boolean(body?.page_info?.has_next_page),
             pages: kind === 'more' ? s.pages + 1 : 1,
@@ -350,6 +357,7 @@ export function useConnection<T, B extends Connection<T> = Connection<T>>({
       query: state.query,
       nodes: state.nodes,
       body: state.body,
+      total: state.total,
       endCursor: state.endCursor,
       hasNextPage: state.hasNextPage,
       pages: state.pages,
@@ -399,6 +407,19 @@ export function useConnection<T, B extends Connection<T> = Connection<T>>({
       setState((s) => ({ ...s, nodes: edit(s.nodes) })),
     [],
   )
+  const remove = useCallback(
+    (key: string | number) =>
+      setState((s) => {
+        const nodes = s.nodes.filter((n) => keyRef.current(n) !== key)
+        if (nodes.length === s.nodes.length) return s
+        return {
+          ...s,
+          nodes,
+          total: s.total === null ? null : Math.max(0, s.total - 1),
+        }
+      }),
+    [],
+  )
 
   const switching = !state.ready && state.previous !== null
   const nodes = switching ? (state.previous ?? []) : state.nodes
@@ -413,10 +434,7 @@ export function useConnection<T, B extends Connection<T> = Connection<T>>({
     nodes,
     page: state.body,
     shown: nodes.length,
-    total:
-      typeof state.body?.total_count === 'number'
-        ? state.body.total_count
-        : null,
+    total: state.total,
     status,
     failure: state.failure,
     hasNextPage: state.ready && state.hasNextPage,
@@ -429,6 +447,7 @@ export function useConnection<T, B extends Connection<T> = Connection<T>>({
     refresh,
     liveRefresh,
     update,
+    remove,
   }
 }
 

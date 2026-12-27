@@ -403,7 +403,8 @@ box that is not itself a control (`<pre>` with a fixed height) gets
   never collapses to a skeleton and springs back on a keystroke. A
   server event calls `liveRefresh`, which re-reads only when nothing past
   the first page is loaded; a row the page changes is edited in place
-  (`update`) rather than by reloading the list under the reader.
+  (`update`) rather than by reloading the list under the reader, and one
+  that leaves the query goes through `remove`, which keeps `total` right.
   `rememberAs` keeps a list's rows for coming back to it, and a back
   navigation returns to the same scroll position. No pagination clicks,
   no page numbers, **and no hard caps**: a "showing 200 of 751, narrow

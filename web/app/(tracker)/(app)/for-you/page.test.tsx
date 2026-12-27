@@ -388,6 +388,28 @@ it('drops a row whose status was set in the drawer', async () => {
   expect(dom.text()).toContain('Role 2')
 })
 
+it('subtracts a dropped row from the served total only until the next read', async () => {
+  withOptions()
+  vi.mocked(listRecommendations)
+    .mockResolvedValueOnce(
+      page([rec(1), rec(2)], {
+        page_info: { end_cursor: 'c1', has_next_page: true },
+        total_count: 3,
+      }),
+    )
+    // Read after the status was written, so it no longer counts Role 1.
+    .mockResolvedValueOnce(page([rec(3)], { total_count: 2 }))
+  await dom.render(<ForYouPage />)
+  const count = () => document.querySelector('h1')?.nextElementSibling
+  expect(count()?.textContent).toBe('3')
+  await dom.click('Role 1')
+  await dom.click('drawer-mark-applied')
+  expect(count()?.textContent).toBe('2')
+  await dom.click('Load more')
+  expect(dom.text()).toContain('Role 3')
+  expect(count()?.textContent).toBe('2')
+})
+
 it('writes the served applied status, reports it, and drops the card', async () => {
   withOptions()
   vi.mocked(listRecommendations).mockResolvedValue(page([rec(1), rec(2)]))
