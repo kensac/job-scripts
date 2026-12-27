@@ -17,6 +17,12 @@ from core.providers import registry
 router = APIRouter()
 
 
+# Derived from the datasheets rather than listed here. This was a hardcoded
+# map of three providers and it never gained xai or deepseek, so adding them to
+# the picker would have raised KeyError on a page that only ever showed two.
+# The reasoning parameter is per MODEL, not per provider - xAI accepts it on
+# some of its models and rejects it on others - so the provider offers the
+# union and validate_params still checks the specific model.
 def _provider_params(provider: str) -> list[str]:
     known = registry.PROVIDERS.get(provider)
     if known is None:
