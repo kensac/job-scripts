@@ -12,12 +12,12 @@ from api.board import eligibility
 from api.verdict_equivalence import answering_models
 from core import routing, shapes
 from core.batch.specs import BATCH_CHARS_PER_TOKEN
+from core.fallback import MANAGED_BOARD_PURPOSE, custom_filter_shape
 from core.filters import (
     build_custom_decision_instructions,
     build_custom_input,
     custom_criteria_instructions,
 )
-from core.providers.spec import StructuredOutput
 from core.routing import NoEligibleModel, TaskShape, resolve
 from core.screening import Recipe, TitleGateConfig, screen
 from core.verdicts import reads
@@ -35,24 +35,15 @@ from core.verdicts.ledger import decided_custom_urls
 # nineteen runs in twenty rather than being three times short.
 FILTER_OUTPUT_RESERVATION_TOKENS = 320
 
-# What the batch submission allows, matching `execute_batch`'s own default and
-# therefore the user-filter path. Declared so the routing check compares the
-# model's ceiling against what is really requested, not against a reservation.
-BATCH_OUTPUT_TOKENS = 6000
 MANAGED_FILTER_EXECUTION_VERSION = 2
 MANAGED_FILTER_TRANSPORT = "batch"
 
 
-def _batch_shape(model: str, effort: str | None = None) -> TaskShape:
-    return TaskShape(
-        purpose="managed_board",
-        structured=StructuredOutput.JSON_SCHEMA,
-        batched=True,
-        max_output_tokens=BATCH_OUTPUT_TOKENS,
-        est_prompt_tokens=1000,
-        candidates=(model,),
-        effort=effort,
-    )
+def _batch_shape(model: str) -> TaskShape:
+    """What a managed-board batch needs of `model`, at the model's default
+    effort: the shape the run itself is routed by (tasks.filtering.execution),
+    so admission checks the output cap the batch really sends."""
+    return custom_filter_shape(model, None, MANAGED_BOARD_PURPOSE)
 
 
 def starter_model() -> str:
