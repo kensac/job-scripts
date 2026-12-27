@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { expect, it, vi } from 'vitest'
 import { deferred, domTest } from '@/tests/dom'
-import { getJobDetail } from '@/lib/jobs/tracker/client'
+import { getJobDetail, patchJob } from '@/lib/jobs/tracker/client'
 import type { JobDetail } from '@/lib/jobs/tracker/types'
 import type { PostingPath } from '@/app/admin/lib/decision-path'
 import { JobDetailDrawer } from '.'
@@ -111,4 +111,42 @@ it("a re-check started for one job does not move the next job's closed badge", a
 
   expect(dom.text()).toContain('Company 2')
   expect(closedBadge()).toBe(false)
+})
+
+it('Mark applied sends no day and hands the board the one the API stamped', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      const m = url.match(/\/user\/jobs\/(\d+)\/path/)
+      return Promise.resolve(Response.json(m ? path(Number(m[1])) : {}))
+    }),
+  )
+  vi.mocked(getJobDetail).mockResolvedValue({
+    ...detail(1),
+    row: { status: null, date_applied: null },
+  } as unknown as JobDetail)
+  vi.mocked(patchJob).mockResolvedValue({
+    ok: true,
+    autofilled: { date_applied: '2026-11-27' },
+  })
+  const onRowPatched = vi.fn()
+
+  await dom.render(
+    <JobDetailDrawer
+      jobId="1"
+      onClose={() => {}}
+      onRowPatched={onRowPatched}
+    />,
+  )
+  await settle()
+  await dom.click('Mark applied')
+  await settle()
+
+  expect(patchJob).toHaveBeenCalledWith('1', {
+    status: 'Application Submitted',
+  })
+  expect(onRowPatched).toHaveBeenCalledWith('1', {
+    status: 'Application Submitted',
+    date_applied: '2026-11-27',
+  })
 })
