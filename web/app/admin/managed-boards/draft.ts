@@ -75,7 +75,11 @@ export function diffPatch(
     out.bypass_sponsorship_filter = d.bypassSponsorship
 
   const maxAge = d.maxAgeDays.trim() === '' ? null : Number(d.maxAgeDays)
+  // The PATCH replaces `criteria` whole, so a criterion this form has no
+  // field for (`included_terms`) rides along from the loaded board; left
+  // out, saving any other criterion would reset it to empty.
   const criteria = {
+    ...loaded.criteria,
     date_posted_after:
       d.datePostedAfter.trim() === '' ? null : d.datePostedAfter,
     max_age_days: Number.isFinite(maxAge) ? maxAge : null,
@@ -83,6 +87,7 @@ export function diffPatch(
     included_locations: textToList(d.includedLocations),
   }
   const savedCriteria = {
+    ...loaded.criteria,
     date_posted_after: loaded.criteria.date_posted_after ?? null,
     max_age_days: loaded.criteria.max_age_days ?? null,
     excluded_locations: loaded.criteria.excluded_locations ?? [],
