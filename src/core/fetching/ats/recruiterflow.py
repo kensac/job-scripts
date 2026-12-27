@@ -3,18 +3,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import replace
 from urllib.parse import urlparse
 
-from core.fetching.ats.common import (
-    UNSUPPORTED,
-    AtsResolver,
-    AtsResult,
-    clean_html,
-    join_posting_sections,
-    parse_posted_date,
-)
-from core.fetching.ats.icims import is_job_posting_json_ld, json_ld_location, parse_json_ld
+from core.fetching.ats.common import UNSUPPORTED, AtsResolver, AtsResult
+from core.fetching.ats.icims import json_ld_posting
 
 
 class Recruiterflow(AtsResolver):
@@ -48,26 +40,7 @@ class Recruiterflow(AtsResolver):
         if early is not None:
             return early
         assert resp is not None
-        posting = next(
-            (
-                d
-                for d in map(parse_json_ld, self._LD.findall(resp.text))
-                if is_job_posting_json_ld(d)
-            ),
-            None,
-        )
-        if posting is None:
-            return self.result(None)
-        places = posting.get("jobLocation") or []
-        places = places if isinstance(places, list) else [places]
-        result = self.result(
-            join_posting_sections(
-                posting.get("title"),
-                "; ".join(json_ld_location(p) for p in places if json_ld_location(p)),
-                clean_html(posting.get("description") or ""),
-            )
-        )
-        return replace(result, posted=parse_posted_date(posting.get("datePosted")))
+        return json_ld_posting(self, self._LD.findall(resp.text))
 
     def _job(self, url: str) -> re.Match[str] | None:
         parsed = urlparse(url)
