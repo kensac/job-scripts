@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from api.budget import entitlements
 from api.routers.users_routes.model_catalog import _catalog, _provider_params
 from core.providers import registry
@@ -59,10 +61,15 @@ def test_params_come_from_the_datasheets_not_a_hardcoded_map(client, user_header
     assert _provider_params("openai_compatible") == ["temperature", "max_output_tokens"]
 
 
-def test_an_unlooked_up_rate_stays_null_rather_than_zero(client, user_headers):
+def test_an_unlooked_up_rate_stays_null_rather_than_zero(monkeypatch):
     """None means nobody has looked it up. Rendering it as 0 would make an
     unknown cost look free, which is the same failure as an unpriced model
     booking as zero spend."""
-    for provider in ("openai", "anthropic", "xai", "deepseek", "gemini"):
-        for m in _catalog(provider):
-            assert m["rate_in_per_mtok"] is None or m["rate_in_per_mtok"] > 0
+    openai = registry.PROVIDERS["openai"]
+    nano = next(m for m in openai.models if m.name == "gpt-5-nano")
+    tiers = tuple(replace(tier, rate_cached_in=None) for tier in nano.rates.tiers)
+    nano = replace(nano, rates=replace(nano.rates, tiers=tiers))
+    monkeypatch.setitem(registry.PROVIDERS, "openai", replace(openai, models=(nano,)))
+    [entry] = _catalog("openai")
+    assert entry["rate_in_per_mtok"] == 0.05
+    assert entry["rate_cached_in_per_mtok"] is None
