@@ -12,10 +12,14 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from openai import LengthFinishReasonError
+from openai.types import CompletionUsage
+from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
 from api import model_choice
 from api.ai import live_calls
+from api.model_calls import PaidParseError
 from core import batch_capabilities, pricing
 from core.fallback import exhaustion_reason
 from core.providers import registry
@@ -283,3 +287,32 @@ class TestStrictSchemaChatPath:
         assert usage["completion_tokens"] == 40
         assert usage["reasoning_tokens"] == 30
         assert usage["total_tokens"] == 140
+
+    @pytest.mark.asyncio
+    async def test_a_reply_cut_at_the_output_limit_keeps_its_usage(self):
+        """The SDK's .parse() raises on finish_reason "length". The provider
+        billed the reply, so its usage has to reach the ledger."""
+
+        class _Truncated:
+            async def parse(self, **kwargs):
+                raise LengthFinishReasonError(
+                    completion=ChatCompletion.model_construct(
+                        usage=CompletionUsage(
+                            prompt_tokens=100, completion_tokens=40, total_tokens=140
+                        )
+                    )
+                )
+
+        cfg = model_choice.AIConfig(
+            provider="gemini", api_key="k", key_source="owner", model=NEON, params={}
+        )
+        with pytest.raises(PaidParseError) as error:
+            await live_calls._parse_chat_completions(
+                _FakeClient(_Truncated()),  # type: ignore[arg-type]
+                cfg,
+                "Judge it.",
+                "posting",
+                _Reply,
+                30.0,
+            )
+        assert error.value.usage["total_tokens"] == 140

@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import BaseModel
 lazy from anthropic import AsyncAnthropic
 lazy from anthropic.lib._parse._transform import transform_schema
-lazy from openai import AsyncOpenAI
+lazy from openai import AsyncOpenAI, ContentFilterFinishReasonError, LengthFinishReasonError
 
 from api import ai_pause, metrics, model_fallback
 from api.budget import cap
@@ -306,16 +306,22 @@ async def _parse_chat_completions[T: BaseModel](
         effort = cfg.params.get(effort_param, declared.reasoning.default)
         if effort:
             completion_kwargs[effort_param] = effort
-    completion = await client.chat.completions.parse(
-        model=cfg.model,
-        messages=[
-            {"role": "system", "content": instructions},
-            {"role": "user", "content": input_text},
-        ],
-        response_format=response_model,
-        timeout=timeout,
-        **completion_kwargs,
-    )
+    try:
+        completion = await client.chat.completions.parse(
+            model=cfg.model,
+            messages=[
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": input_text},
+            ],
+            response_format=response_model,
+            timeout=timeout,
+            **completion_kwargs,
+        )
+    except (LengthFinishReasonError, ContentFilterFinishReasonError) as exc:
+        # .parse() raises on a reply cut at the output limit or withheld by
+        # the content filter. The provider billed it, and the completion the
+        # error carries is the only place its usage is reported.
+        raise PaidParseError(str(exc), _chat_usage(getattr(exc.completion, "usage", None))) from exc
     usage = _chat_usage(completion.usage)
     parsed = completion.choices[0].message.parsed if completion.choices else None
     return parsed, usage
