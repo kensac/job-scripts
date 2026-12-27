@@ -10,6 +10,10 @@ const WATCH_INTERVAL_MS = 700;
 // How many of the site's refusal messages the panel lists; the rest are on
 // the form itself.
 const REFUSALS_SHOWN = 6;
+// The submit routes' bound on one final value (SubmittedField in
+// src/api/routers/apply.py). One value over it is a 422 for the whole
+// request, on every retry, so the submission would never be recorded.
+const FINAL_MAX = 20000;
 // The ATS's own words for a received application, read when the reader has
 // no submitted() signal of its own for the page.
 const CONFIRMED = /thanks? (you )?for (applying|your application)|application (has been )?(received|submitted)|we('ve| have) received your application|we got your application|successfully submitted/i;
@@ -31,7 +35,7 @@ export function createSubmissionTracker({ on, reader, surface, lifecycle, send, 
       const typed = (value || "") !== (entry.shown ?? entry.value ?? "");
       return {
         key: entry.key,
-        final: value,
+        final: value && value.slice(0, FINAL_MAX),
         // What the person typed or picked, and a model answer they left in
         // place. Never free text: that is per job, and the drafts cover it.
         remember: !!value && (typed || entry.rung === "ai") && entry.kind !== "long" && entry.kind !== "file",
