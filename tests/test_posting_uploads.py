@@ -8,6 +8,8 @@ from api.board import person_state, visibility
 from api.posting_path import assembly as path_assembly
 from core import catalog
 from core.fetching.posting import JobPosting
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.factories.jobs import make_job
 from tests.factories.users import make_user
 
@@ -83,3 +85,13 @@ def test_readers_take_ownership_from_posting_uploads_alone():
     path = path_assembly.for_user(job_id, owner)
     assert path is not None and path.consumers[-1].included
     assert job_id in {r["id"] for r in db.query(visibility.across_users("j.id"))}
+
+
+def test_a_link_that_is_not_http_is_rejected_with_its_reason(client, user_headers):
+    refused = ["http//x.test/jobs/1", "ftp://x.test/jobs/2"]
+    response = client.post("/v1/uploads", json={"urls": [*refused, " "]}, headers=user_headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "accepted": [],
+        "rejected": [{"url": url, "error": "url must be http or https"} for url in refused],
+    }

@@ -39,7 +39,7 @@ def upload_links(body: UploadRequest, user: AuthedUser = Depends(require_user)) 
     rejected: list[RejectedUpload] = []
     for submitted in body.urls:
         raw = submitted.strip()
-        if not raw.startswith(("http://", "https://")):
+        if not raw:
             continue
         # Fail here as well as in the fetcher: an upload is the one place a
         # user chooses the URL, and rejecting it now gives them an answer
