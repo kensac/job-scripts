@@ -20,6 +20,10 @@ const POLICY_FEATURES = ["autofill", "ai_suggestions", "resume_upload", "auto_ad
 const POLICY_REASONS = new Set([null, "FEATURE_DISABLED", "ADAPTER_DISABLED"]);
 const ADAPTER_ID = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
+// The longest reuse the server can ask for: the upper bound of
+// ExtensionPolicy.max_age_seconds (src/api/config_keys/extension.py), which
+// a table manifest carries as well.
+const MAX_AGE_LIMIT_SECONDS = 86400;
 
 const sortedKeys = (o) => Object.keys(o).sort().join(",");
 
@@ -33,7 +37,7 @@ function validatePolicy(raw, adapter) {
   if (typeof raw.revision !== "string" || !HEX64.test(raw.revision)) return null;
   if (typeof raw.adapter !== "string" || !ADAPTER_ID.test(raw.adapter)) return null;
   if (adapter && raw.adapter !== adapter) return null;
-  if (!Number.isInteger(raw.max_age_seconds) || raw.max_age_seconds < 0 || raw.max_age_seconds > 86400) return null;
+  if (!Number.isInteger(raw.max_age_seconds) || raw.max_age_seconds < 0 || raw.max_age_seconds > MAX_AGE_LIMIT_SECONDS) return null;
   const f = raw.features;
   if (!f || typeof f !== "object" || Array.isArray(f)) return null;
   if (sortedKeys(f) !== [...POLICY_FEATURES].sort().join(",")) return null;
@@ -86,7 +90,7 @@ function validManifest(raw, system) {
     Number.isSafeInteger(raw.chunk_count) && raw.chunk_count >= 1 &&
     typeof raw.revision === "string" && HEX64.test(raw.revision) &&
     raw.system === system && ADAPTER_ID.test(system) &&
-    Number.isInteger(raw.max_age_seconds) && raw.max_age_seconds >= 0 && raw.max_age_seconds <= 86400;
+    Number.isInteger(raw.max_age_seconds) && raw.max_age_seconds >= 0 && raw.max_age_seconds <= MAX_AGE_LIMIT_SECONDS;
 }
 
 // A published table is trusted only by DECODING it: the chunks chain to the
