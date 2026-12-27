@@ -86,25 +86,22 @@ export function createSubmissionTracker({ on, reader, surface, lifecycle, send, 
       on("click", "jt-retry-record", () => confirmSubmission("retry"));
     } else if (refused.length) {
       render(`<div class="result-heading"><span class="eyebrow">Not sent</span><h4>The form needs corrections</h4><p>The application site refused the submission. Fix these, then submit again:</p></div><ul class="refusals">${refused.slice(0, REFUSALS_SHOWN).map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul><button id="jt-dismiss-attempt" class="primary">Back to autofill</button>`);
-      on("click", "jt-dismiss-attempt", async () => {
-        const res = await send({ kind: "submission", action: "clear", fillId: submission.fillId });
-        if (!res.ok) return;
-        forgetSubmission();
-        mount();
-      });
+      on("click", "jt-dismiss-attempt", dismissAttempt);
     } else {
       render(`${workingStatus(
         overdue ? "Still awaiting confirmation" : "Checking your submission",
         overdue ? "If the form shows errors, correct them and submit again. If it succeeded, you can confirm it below." : "Waiting for the application site to confirm success. Your board has not changed yet.",
       )}<button id="jt-confirm-record" class="primary">I submitted this application</button><button id="jt-dismiss-attempt">Back to autofill</button>`);
       on("click", "jt-confirm-record", () => confirmSubmission("confirm"));
-      on("click", "jt-dismiss-attempt", async () => {
-        const res = await send({ kind: "submission", action: "clear", fillId: submission.fillId });
-        if (!res.ok) return;
-        forgetSubmission();
-        mount();
-      });
+      on("click", "jt-dismiss-attempt", dismissAttempt);
     }
+  }
+
+  async function dismissAttempt() {
+    const res = await send({ kind: "submission", action: "clear", fillId: submission.fillId });
+    if (!res.ok) return;
+    forgetSubmission();
+    mount();
   }
 
   // The worker opens it in this tab, so on success this page is gone; only
