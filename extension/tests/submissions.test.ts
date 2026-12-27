@@ -58,3 +58,19 @@ test("clicking submit sends the answers before the site confirms", async () => {
   await store.handle({ action: "arm", fillId: null, url: form, openedFrom: null, title: "Apply", fields: [] }, { ...sender, frameId: 1 });
   assert.deepEqual(calls, []);
 });
+
+// SubmittedField.final is at most 20000 characters; the API answers a longer
+// one with a 422 however often it is retried.
+test("a value longer than the API accepts does not keep the submission from recording", async () => {
+  const form = "https://jobs.ashbyhq.com/acme/1/application";
+  const request = async ({ body }: { path: string; body: { fields: { final: string | null }[] } }) =>
+    body.fields.some((f) => (f.final?.length ?? 0) > 20000) ? { ok: false, status: 422 } : { ok: true, json: {} };
+  const store = new SubmissionStore(memory(), request, async () => "https://tracker.test");
+  const sender = { tab: { id: 1 }, frameId: 0, url: form };
+  const fields = [{ key: "cover", final: "c".repeat(25000), remember: false }, { key: "upload", final: null, remember: false }];
+
+  await store.handle({ action: "arm", fillId: 7, url: form, openedFrom: null, title: "Apply", fields }, sender);
+  const done = await store.handle({ action: "confirm", fillId: 7 }, sender);
+
+  assert.equal(done.state.status, "recorded");
+});

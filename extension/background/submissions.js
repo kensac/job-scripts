@@ -1,3 +1,8 @@
+// The API's bound on one final value (SubmittedField.final,
+// src/api/routers/apply.py). A longer one is refused with a 422 on every
+// send, so the submission would never record.
+const FINAL_MAX = 20000;
+
 // A per-tab, per-frame receipt survives a full-page redirect and a worker
 // restart. Session storage keeps application answers out of disk storage. An
 // attempt is recorded with the Job Tracker it was armed under (its URL; never
@@ -34,7 +39,7 @@ export class SubmissionStore {
     if (message.action === "arm") {
       if (new URL(message.url).origin !== origin) return { ok: false, error: "Application origin changed" };
       if (state && message.fillId && state.fillId === message.fillId && state.status === "recorded") return { ok: true, state };
-      state = { url: message.url, openedFrom: message.openedFrom || null, title: message.title, fillId: message.fillId, fields: message.fields || [], status: "watching", startedAt: Date.now(), instance: await this.current() };
+      state = { url: message.url, openedFrom: message.openedFrom || null, title: message.title, fillId: message.fillId, fields: (message.fields || []).map((field) => ({ ...field, final: field.final?.slice(0, FINAL_MAX) ?? null })), status: "watching", startedAt: Date.now(), instance: await this.current() };
       await save();
       // The answer bank learns from the click, not from the confirmation: a
       // site whose "thanks for applying" page goes unrecognised, or a person
