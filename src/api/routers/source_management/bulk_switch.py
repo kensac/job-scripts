@@ -30,8 +30,8 @@ class SourceSwitchBody(BaseModel):
     # hours" (a cap on the computed interval, api.sources.cadence), or both. At
     # least one. A cap is cleared one source at a time, by PATCH.
     active: bool | None = None
-    ingest_interval_hours: int | None = Field(
-        default=None, ge=1, le=168, description=cadence.CAP_DESCRIPTION
+    ingest_interval_hours: catalog.PullHours | None = Field(
+        default=None, description=cadence.CAP_DESCRIPTION
     )
     # Any combination; the selection is their union. A kind is the board format
     # read off the listings URL (core.fetching.boards.formats.kind), a group is
