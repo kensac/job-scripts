@@ -116,6 +116,16 @@ def test_clearcompany_page_short_of_the_count_is_partial(monkeypatch):
     assert len(pulled.value.postings) == 1
 
 
+def test_clearcompany_walk_that_skips_a_row_as_the_count_drops_is_partial(monkeypatch):
+    """A posting closed mid-pull moves every later row up one and lowers the
+    count with it, so only the first page's count shows the row skipped."""
+    monkeypatch.setattr(clearcompany, "_CLEARCOMPANY_PAGE", 2)
+    _serve(monkeypatch, _reply([_SALES, _RECRUITER], 4), _reply([_TECHNICIAN], 3, 1))
+    with pytest.raises(PartialPull) as pulled:
+        read_clearcompany(_URL, "Musco")
+    assert len(pulled.value.postings) == 3
+
+
 def test_clearcompany_empty_site_is_empty(monkeypatch):
     _serve(monkeypatch, _reply([], 0))
     assert read_clearcompany(_URL, "Musco") == []
