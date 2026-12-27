@@ -72,7 +72,10 @@ def read_workday(url: str, company: str) -> list[JobPosting]:
     these boards offer; Boeing returned 334 postings for "new grad" on 2026-09-04.
 
     A tenant that stops at _WORKDAY_WINDOW is read again in slices, one value
-    of its own facets at a time, and the pull is reported partial.
+    of its own facets at a time, and the pull is reported partial. So is any
+    walk that repeats a posting or ends short of the first page's total: a
+    posting opened or closed mid-pull moves every later row, and what the
+    walk did not reach is unseen, not closed.
     """
     parsed = urlparse(url)
     search = (parse_qs(parsed.query).get("searchText") or [""])[0]
@@ -81,7 +84,7 @@ def read_workday(url: str, company: str) -> list[JobPosting]:
     base = f"https://{parsed.netloc}/{site}"
     postings, total, facets, whole = _workday_slice(endpoint, base, company, search, {})
     if total != _WORKDAY_WINDOW:
-        if total > _WORKDAY_WINDOW and not whole:
+        if not whole:
             raise PartialPull(postings)
         return postings
     seen = {p.url: p for p in postings}
@@ -96,7 +99,7 @@ def _workday_slice(
     endpoint: str, base: str, company: str, search: str, facets: dict[str, list[str]]
 ) -> tuple[list[JobPosting], int, list[dict], bool]:
     """Every posting one search returns, its stated total, its facets, and
-    whether the search was read to its total without wrapping."""
+    whether the search was read to its total without repeating a posting."""
     out: list[JobPosting] = []
     paths: set[str] = set()
     offset = 0
@@ -111,7 +114,8 @@ def _workday_slice(
         page = data.get("jobPostings") or []
         page_paths = {j.get("externalPath") for j in page}
         if page_paths & paths:
-            # A page that repeats one already read: the tenant wrapped.
+            # A page that repeats a posting already read: the tenant wrapped
+            # past its window, or a posting opened mid-pull moved the rows.
             return out, total or 0, available, False
         paths |= page_paths
         for j in page:
@@ -128,11 +132,8 @@ def _workday_slice(
             total = int(data.get("total") or 0)
             available = data.get("facets") or []
         offset += len(page)
-        # A tenant capped at the window wraps past it, so the window bounds
-        # the loop there; a tenant stating more is read to its total.
-        bound = total if total > _WORKDAY_WINDOW else min(total, _WORKDAY_WINDOW)
-        if not page or offset >= bound:
-            return out, total, available, offset >= bound
+        if not page or offset >= total:
+            return out, total, available, offset >= total
 
 
 def _workday_search_page(
