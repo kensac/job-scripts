@@ -1,6 +1,12 @@
 import { REPORT_UPLOAD_PREFIX } from "../report-queue.js";
 
+// The API's bounds on an upload. A chunk over REPORT_CHUNK_BYTES
+// (src/api/apply/report_storage.py) is refused with a 413, and a url or note
+// over ReportUploadStart's lengths (src/api/routers/apply_routes/report_uploads.py)
+// with a 422, which no retry clears.
 const CHUNK_BYTES = 64 * 1024;
+const URL_MAX = 2000;
+const NOTE_MAX = 4000;
 
 // A report goes to the Job Tracker it was captured for. A content script
 // stores it without knowing which that is, so each record is addressed to
@@ -58,7 +64,7 @@ export class ReportUploadQueue {
     const path = `user/apply/report-uploads/${record.id}`;
     const send = (route, method, body) => this.request(route, method, body, record.instance);
     const started = await send("user/apply/report-uploads", "POST", {
-      id: record.id, url: record.url, note: record.note,
+      id: record.id, url: record.url.slice(0, URL_MAX), note: record.note.slice(0, NOTE_MAX),
       title: record.title, field_count: record.field_count,
       chunk_count: chunkCount,
     });

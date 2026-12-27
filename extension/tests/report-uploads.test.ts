@@ -92,3 +92,23 @@ test("a report goes to the instance it was captured for, and waits while unconne
   assert.equal(values.size, 0);
   assert.deepEqual(sent, ["https://old-tracker.example", "https://old-tracker.example"]);
 });
+
+test("a url or note longer than the API accepts does not strand the report", async () => {
+  const values = new Map<string, unknown>();
+  const storage = {
+    async set(entries: Record<string, unknown>) { for (const [key, value] of Object.entries(entries)) values.set(key, value); },
+    async get(key: string) { return { [key]: values.get(key) }; },
+    async getKeys() { return [...values.keys()]; },
+    async remove(key: string) { values.delete(key); },
+  };
+  // The start route's bounds, as ReportUploadStart declares them.
+  const request = async (path: string, _method: string, body?: unknown) => {
+    if (path !== "user/apply/report-uploads") return { ok: true, json: { id: 5 } };
+    const { url, note } = body as { url: string; note: string };
+    return url.length > 2000 || note.length > 4000 ? { ok: false, status: 422 } : { ok: true, json: { report_id: null } };
+  };
+  const queue = new ReportUploadQueue(storage, request, async () => "https://tracker.example");
+  await storePageReport(storage, { url: "https://x.test/apply?state=" + "s".repeat(2500), note: "n".repeat(5000), page: { title: "Apply", fields: [] } });
+  await queue.pump();
+  assert.equal(values.size, 0);
+});
