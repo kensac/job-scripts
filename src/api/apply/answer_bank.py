@@ -41,7 +41,13 @@ def earlier_answers(user_id: int) -> list[dict[str, str]]:
 
 
 def remember(user_id: int, label: str, kind: str, value: str) -> None:
-    """Keep `value` as the answer to `label`, replacing what was kept for it."""
+    """Keep `value` as the answer to `label`, replacing what was kept for it.
+    A label with no words is not kept: "*" and a label in another script
+    both normalize to nothing, so each would replace the last and answer
+    every such field (`resolver`)."""
+    label_norm = normalize(label)
+    if not label_norm:
+        return
     db.execute(
         """
         INSERT INTO application_answer_bank (user_id, label, label_norm, kind, value)
@@ -49,7 +55,7 @@ def remember(user_id: int, label: str, kind: str, value: str) -> None:
         ON CONFLICT (user_id, label_norm) DO UPDATE
             SET value = EXCLUDED.value, kind = EXCLUDED.kind, updated_at = now()
         """,
-        (user_id, label, normalize(label), kind, value),
+        (user_id, label, label_norm, kind, value),
     )
 
 

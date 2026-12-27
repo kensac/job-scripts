@@ -106,7 +106,9 @@ def resolve(user_id: int, job_id: int | None, fields: list[Field_]) -> list[Reso
 
 def _drafts(user_id: int, job_id: int | None) -> tuple[dict[str, str], dict[str, str]]:
     """The person's non-empty drafts for this job, by field key and by
-    normalised question."""
+    normalised question. A question with no words (`rules.normalize` leaves
+    nothing of "*" or of another script) is found by its key alone, or its
+    draft would fill every field whose label has none."""
     drafts_by_field_key: dict[str, str] = {}
     drafts_by_question: dict[str, str] = {}
     if job_id is None:
@@ -117,7 +119,8 @@ def _drafts(user_id: int, job_id: int | None) -> tuple[dict[str, str], dict[str,
         (user_id, job_id),
     ):
         drafts_by_field_key[row["key"]] = row["draft"]
-        drafts_by_question[normalize(row["question"])] = row["draft"]
+        if question := normalize(row["question"]):
+            drafts_by_question[question] = row["draft"]
     return drafts_by_field_key, drafts_by_question
 
 
@@ -205,10 +208,11 @@ def _stored_answer(
         profile_answer = _yes_or_no(profile_answer)
     # An answer about the posting (pay, which location or team) is not
     # carried from an earlier form: a banked "$200,000" filled a junior role
-    # paying CAD 65-85k (2026-11-29).
+    # paying CAD 65-85k (2026-11-29). Nor is one looked up for a label with
+    # no words: every such label would share it.
     banked = (
         None
-        if posting_specific(form_field.label)
+        if not normalized_label or posting_specific(form_field.label)
         else saved_answers_by_label.get(normalized_label, {}).get("value")
     )
     if banked is not None:
