@@ -127,6 +127,27 @@ def test_a_candidate_pattern_is_judged_against_everything_the_board_listed(
     assert all(row["pattern"] == "new grad" for row in page["rows"])
 
 
+def test_screened_pages_hold_each_posting_once_when_dates_and_titles_tie(
+    monkeypatch, client, admin_headers
+):
+    make_source("acme")
+    db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'acme'")
+    tied = [posting("Engineer", f"https://boards.greenhouse.io/acme/jobs/{n}") for n in (1, 2, 3)]
+    # Stored last url first, so the stored order is not the order asked for.
+    ingest_listed(monkeypatch, tied[2:])
+    ingest_listed(monkeypatch, tied)
+
+    pages = [
+        client.get(
+            "/v1/admin/sources/acme/screened",
+            params={"limit": 1, "offset": offset},
+            headers=admin_headers,
+        ).json()["rows"]
+        for offset in range(3)
+    ]
+    assert [[row["url"] for row in page] for page in pages] == [[p.url] for p in tied]
+
+
 def test_the_length_limit_binds_a_new_pattern_not_the_stored_one(client, admin_headers):
     """2,483 sources held one 583-character pattern when the limit was 500. An
     edit that leaves it as it is, and a preview of it, are accepted; a new

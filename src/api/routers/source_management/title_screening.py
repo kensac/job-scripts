@@ -145,7 +145,8 @@ def screened_postings(
         "l.first_seen_at, l.last_seen_at "
         "FROM listings l JOIN title_patterns t ON t.id = l.pattern_id "
         f"WHERE l.source = %(name)s AND NOT l.kept AND {listed_now} "
-        "ORDER BY l.date_posted DESC NULLS LAST, l.title LIMIT %(limit)s OFFSET %(offset)s",
+        "ORDER BY l.date_posted DESC NULLS LAST, l.title, l.url "
+        "LIMIT %(limit)s OFFSET %(offset)s",
         params,
     )
     n = total["n"] if total else 0
