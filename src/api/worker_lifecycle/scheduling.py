@@ -61,11 +61,20 @@ _managed_board_schedule_attempts: set[tuple[str, int]] = set()
 _QUEUED_OR_RUNNING = ("pending", "running")
 
 
+def _bucket_start(now: datetime.datetime, minutes: int) -> datetime.datetime:
+    """The start of the `minutes`-wide bucket `now` falls in. Buckets are
+    counted from the Unix epoch, not within the hour, so each is `minutes`
+    long whatever the width: board_refresh_minutes takes any positive number,
+    and counted within the hour 90 gave a bucket an hour and 45 a bucket of
+    15 after each of 45. A divisor of 60 starts on the same minutes either
+    way."""
+    width = minutes * 60
+    return datetime.datetime.fromtimestamp(now.timestamp() // width * width, datetime.UTC)
+
+
 def _bucket_label(now: datetime.datetime, minutes: int) -> str:
-    """The start of the `minutes`-wide bucket `now` falls in, as the cycle
-    label dedupe keys carry."""
-    start = now.replace(minute=(now.minute // minutes) * minutes, second=0, microsecond=0)
-    return start.strftime("%Y-%m-%dT%H:%M")
+    """A bucket's start as the cycle label dedupe keys carry."""
+    return _bucket_start(now, minutes).strftime("%Y-%m-%dT%H:%M")
 
 
 def _task_in_flight(kind: str, statuses: tuple[str, ...] = _QUEUED_OR_RUNNING) -> bool:
@@ -215,8 +224,9 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     if not due:
         return
     minutes = INGEST_INTERVAL_MINUTES.read()
-    start = now.replace(minute=(now.minute // minutes) * minutes, second=0, microsecond=0)
-    remaining = pull_budget.cycle_budget(minutes) - pull_budget.spent(cycle, start)
+    remaining = pull_budget.cycle_budget(minutes) - pull_budget.spent(
+        cycle, _bucket_start(now, minutes)
+    )
     room = hosts.room(minutes)
     for source, cost in pull_budget.take(due, remaining, seed=cycle, room=room):
         enqueue(
