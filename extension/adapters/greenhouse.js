@@ -313,7 +313,8 @@ export function createAdapter(context) {
     return texts;
   }
   // The first alternative the options name exactly, else the first an
-  // option begins with, case aside.
+  // option begins with as whole words ("MIT" is not "Mitchell College"),
+  // case aside.
   function matchOption(opts, wants) {
     const texts = opts.map((o) => clean(o.innerText).toLowerCase());
     for (const want of wants) {
@@ -321,7 +322,7 @@ export function createAdapter(context) {
       if (i >= 0) return opts[i];
     }
     for (const want of wants) {
-      const i = texts.findIndex((t) => t.startsWith(want.toLowerCase()));
+      const i = texts.findIndex((t) => t.startsWith(want.toLowerCase()) && !/[a-z0-9]/.test(t.charAt(want.length)));
       if (i >= 0) return opts[i];
     }
     return null;
