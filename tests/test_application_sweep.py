@@ -13,6 +13,7 @@ import pytest
 from api import db, hosts, worker
 from api.board import visibility
 from api.worker_lifecycle import scheduling
+from core.batch import gemini_batches
 from core.fetching import forms
 from tasks import application as drafts
 from tests.application_support import GREENHOUSE, use_owner_config
@@ -217,6 +218,16 @@ async def test_a_sweep_waits_for_an_earlier_one_still_parked_on_its_batch(
     # no sweeps forever.
     db.execute(
         "UPDATE tasks SET created_at = now() - interval '25 hours' WHERE id = %s", (parked["id"],)
+    )
+    # The window is the vendor's own: at 25 hours a Gemini batch is inside
+    # its 48, so the sweep parked on it is live and still blocks.
+    held = db.jsonb({"user_id": uid, "batch_ids": [gemini_batches.BATCH_ID_PREFIX + "b1"]})
+    db.execute("UPDATE tasks SET payload = %s WHERE id = %s", (held, parked["id"]))
+    await drafts.handle_application_sweep(_sweep_task(uid), {"user_id": uid})
+    assert fetched == [] and calls == []
+    db.execute(
+        "UPDATE tasks SET payload = %s WHERE id = %s",
+        (db.jsonb({"user_id": uid, "batch_ids": ["b1"]}), parked["id"]),
     )
     await drafts.handle_application_sweep(_sweep_task(uid), {"user_id": uid})
     assert len(fetched) == 1 and len(calls) == 1
