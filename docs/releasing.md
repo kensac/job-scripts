@@ -38,3 +38,5 @@ Each pull request's one `changelog:*` label files it in the notes:
 `breaking-change`, `feature`, `enhancement`, `fix`, `security`, `docs`, in
 that order; `changelog:skip` leaves it out. `.github/workflows/labeler.yml`
 holds every pull request to exactly one.
+
+A scoped CI run.
