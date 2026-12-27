@@ -17,9 +17,11 @@ from typing import Any
 # probes, about two minutes; a live peer's kernel answers the probes, so
 # nothing that is merely slow is cut off.
 KEEPALIVE_SECONDS = 60
+_PROBE_SECONDS = 10
+_PROBES = 6
 _SERVER_KEEPALIVE = (
-    f"-c tcp_keepalives_idle={KEEPALIVE_SECONDS} -c tcp_keepalives_interval=10 "
-    "-c tcp_keepalives_count=6"
+    f"-c tcp_keepalives_idle={KEEPALIVE_SECONDS} -c tcp_keepalives_interval={_PROBE_SECONDS} "
+    f"-c tcp_keepalives_count={_PROBES}"
 )
 
 
@@ -32,7 +34,7 @@ def connect_kwargs() -> dict[str, Any]:
     return {
         "keepalives": 1,
         "keepalives_idle": KEEPALIVE_SECONDS,
-        "keepalives_interval": 10,
-        "keepalives_count": 6,
+        "keepalives_interval": _PROBE_SECONDS,
+        "keepalives_count": _PROBES,
         "options": options,
     }
