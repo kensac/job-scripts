@@ -7,7 +7,8 @@ import type { AdminSource, AdminSourceGroup } from '@/app/admin/lib/api'
 import { sortRows, type SortState, useListWindow } from '@/app/admin/ui/kit'
 import { useDebouncedValue } from '@/app/admin/lib/use-debounced-value'
 import { fmtInt } from '@/app/admin/lib/format'
-import { useAdminLive } from '../ui/live'
+import { useLiveFeed } from '@/hooks/useLiveFeed'
+import { type TaskEvent } from '@/lib/jobs/tracker/realtime'
 import {
   type DeleteBlocked,
   type IngestProgress,
@@ -85,33 +86,6 @@ export function useSourceLedger(tab: string) {
   /** Row selection for bulk switch writes; names, since names are the id. */
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
-  // Progress for a manual pull, driven by the same task feed every other
-  // admin page listens to, so each bar moves past 'running'. The refetch
-  // callback is a no-op on purpose: this page's list is not made of task
-  // rows, only the pull panel cares.
-  const { live: feedLive, lastEvent } = useAdminLive(
-    useCallback(() => {}, []),
-    { debounceMs: 3600_000 },
-  )
-  useEffect(() => {
-    const t = lastEvent?.task
-    if (!t || t.kind !== 'ingest_source') return
-    setIngestTasks(
-      (prev) =>
-        prev?.map((x) =>
-          x.task_id === t.id
-            ? {
-                ...x,
-                status: t.status,
-                done: t.progress?.done ?? x.done,
-                total: t.progress?.total ?? x.total,
-                error: t.error ?? x.error,
-              }
-            : x,
-        ) ?? prev,
-    )
-  }, [lastEvent])
-
   // Resolves with the rows it loaded (null when the load failed), so a
   // write that just succeeded can point the open drawer at the row the
   // API actually holds instead of at the object it was opened with.
@@ -161,26 +135,48 @@ export function useSourceLedger(tab: string) {
   const ledgerShown = tab === 'sources'
   const ledgerRequested = useRef(false)
 
-  // A terminal pull event names its board (task.source): the list re-reads
-  // so that row's task clears and its last-pull facts update. Debounced
-  // by ref: a fleet finishing 700 pulls must not mean 700 reads.
+  // Progress for a manual pull, from the task feed every other admin page
+  // listens to, so each bar moves past 'running'. Read from onEvent, which
+  // sees every event: the feed's `data` is only the latest, so of several
+  // events landing before a render all but the last were lost, and a bar
+  // whose `done` was among them never finished.
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => {
-    const t = lastEvent?.task
-    if (!t || t.kind !== 'ingest_source' || !t.source) return
-    if (!ledgerRequested.current) return
-    if (
-      t.status !== 'done' &&
-      t.status !== 'failed' &&
-      t.status !== 'cancelled'
-    )
-      return
-    if (reloadTimer.current) clearTimeout(reloadTimer.current)
-    reloadTimer.current = setTimeout(() => {
-      reloadTimer.current = null
-      void load().then(repoint)
-    }, 4000)
-  }, [lastEvent, load, repoint])
+  const feed = useLiveFeed<TaskEvent>('admin', {
+    onEvent: ({ task: t }) => {
+      if (t.kind !== 'ingest_source') return
+      setIngestTasks(
+        (prev) =>
+          prev?.map((x) =>
+            x.task_id === t.id
+              ? {
+                  ...x,
+                  status: t.status,
+                  done: t.progress?.done ?? x.done,
+                  total: t.progress?.total ?? x.total,
+                  error: t.error ?? x.error,
+                }
+              : x,
+          ) ?? prev,
+      )
+      // A terminal pull event names its board (task.source): the list
+      // re-reads so that row's task clears and its last-pull facts update.
+      // Debounced by ref: a fleet finishing 700 pulls must not mean 700
+      // reads.
+      if (!t.source || !ledgerRequested.current) return
+      if (
+        t.status !== 'done' &&
+        t.status !== 'failed' &&
+        t.status !== 'cancelled'
+      )
+        return
+      if (reloadTimer.current) clearTimeout(reloadTimer.current)
+      reloadTimer.current = setTimeout(() => {
+        reloadTimer.current = null
+        void load().then(repoint)
+      }, 4000)
+    },
+  })
+  const feedLive = feed.state === 'live'
 
   useEffect(() => {
     if (!ledgerShown || ledgerRequested.current) return
