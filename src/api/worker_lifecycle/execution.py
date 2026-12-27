@@ -182,12 +182,7 @@ def _requeue_after_transient(
             "requeued",
             detail=("error",),
         ),
-        (
-            f"retrying after transient error: {str(exc)[:200]}",
-            claim.task_id,
-            claim.worker,
-            claim.attempts,
-        ),
+        (f"retrying after transient error: {exc}", claim.task_id, claim.worker, claim.attempts),
     )
     events.publish_task(task["id"])
     metrics.TASKS_PROCESSED.labels(task["kind"], "requeued").inc()

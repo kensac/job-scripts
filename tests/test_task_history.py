@@ -50,13 +50,14 @@ def test_an_enqueue_records_its_key_and_parent_and_a_lost_race_records_nothing()
 @pytest.mark.asyncio
 async def test_a_transient_failure_and_the_retry_after_it_are_both_kept(monkeypatch):
     """The row ends done with attempts 2 and no error; only the history says
-    the first run died on the database."""
+    the first run died on the database, in the error's whole text however
+    long it is."""
     runs = []
 
     async def flaky(task_id, payload):
         runs.append(task_id)
         if len(runs) == 1:
-            raise psycopg.OperationalError("consuming input failed: EOF detected")
+            raise psycopg.OperationalError(f"consuming input failed: {'.' * 300} EOF detected")
 
     monkeypatch.setitem(worker.HANDLERS, "run_filter", flaky)
     task_id = queue.enqueue("run_filter", {})
