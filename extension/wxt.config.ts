@@ -49,3 +49,4 @@ export default defineConfig({
     web_accessible_resources: [{ resources: ["panel.css", "worker-check.html"], matches: ["https://*/*"], use_dynamic_url: true }],
   },
 });
+// A scoped CI run.
