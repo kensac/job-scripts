@@ -390,8 +390,7 @@ export function createAdapter(context) {
       let took = false;
       const have = current(field).toLowerCase().split(" | ");
       for (const part of alternatives(value)) {
-        if (have.includes(part.toLowerCase())) continue;
-        took = (await pickReactSelect(field, ctl, part)) || took;
+        took = have.includes(part.toLowerCase()) || (await pickReactSelect(field, ctl, part)) || took;
       }
       return took;
     }
