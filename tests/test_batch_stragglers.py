@@ -45,15 +45,18 @@ class _FakeClient:
         state = self.states[batch_id]
         if state == "boom":
             raise RuntimeError("provider unreachable")
+        # "unreadable" is a completed batch whose output file cannot be read.
         return SimpleNamespace(
             id=batch_id,
-            status=state,
-            output_file_id="f1" if state == "completed" else None,
+            status="completed" if state == "unreadable" else state,
+            output_file_id={"completed": "f1", "unreadable": "lost"}.get(state),
             error_file_id=None,
             request_counts=SimpleNamespace(total=1, completed=1, failed=0),
         )
 
     async def _content(self, file_id: str):
+        if file_id == "lost":
+            raise RuntimeError("output file unreachable")
         return SimpleNamespace(text=COMPLETED_LINE)
 
 
@@ -83,6 +86,18 @@ async def test_collect_finished_batches_takes_terminal_and_reports_the_rest(monk
     assert results[0].text == "ok" and results[0].batch_id == "a"
     # Unreadable counts as unfinished: a provider blip delays, never drops.
     assert unfinished == ["b", "c"]
+
+
+@pytest.mark.asyncio
+async def test_a_finished_batch_whose_output_cannot_be_read_stays_unfinished(monkeypatch):
+    """The download failing is a provider blip like the status call failing:
+    the batch beside it is still collected, and this one is asked for again."""
+    monkeypatch.setattr(
+        dispatch, "_client", lambda: _FakeClient({"a": "completed", "d": "unreadable"})
+    )
+    results, unfinished = await dispatch.collect_finished_batches(["a", "d"])
+    assert [(r.batch_id, r.text) for r in results] == [("a", "ok")]
+    assert unfinished == ["d"]
 
 
 @pytest.mark.asyncio
