@@ -230,7 +230,15 @@ def resolve_ai_config(user_id: int, entitlement: Entitlement) -> AIConfig:
     # uncounted.
     if pricing.rates_for(config.model) is None:
         raise AIConfigUnavailable("NO_PRICE", entitlement, config.model)
-    return config
+    # Saved for the model chosen then. A new key or a substitution runs
+    # another, whose provider refuses every call carrying an effort it does
+    # not take, so such a value gives way to the caller's default.
+    params = {
+        key: value
+        for key, value in config.params.items()
+        if model_choice.validate_params(config.provider, {key: value}, config.model) is None
+    }
+    return dataclasses.replace(config, params=params)
 
 
 def _own_key_config(creds: Credentials, api_key_enc: bytes, entitlement: Entitlement) -> AIConfig:
