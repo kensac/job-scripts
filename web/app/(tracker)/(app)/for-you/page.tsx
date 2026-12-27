@@ -46,7 +46,6 @@ import type {
 } from '@/lib/jobs/tracker/types'
 import { JobDetailDrawer } from '@/app/(tracker)/components/job-detail-drawer'
 import { asListError } from '@/app/(tracker)/components/list-error'
-import { useTakenOff } from '@/app/(tracker)/components/taken-off'
 import {
   appliedStatus,
   notForMeStatus,
@@ -488,7 +487,7 @@ export default function ForYouPage() {
       }
     },
   })
-  const { refresh } = list
+  const { refresh, remove } = list
   useEffect(() => {
     if (!restartPending) return
     setRestartPending(false)
@@ -515,9 +514,6 @@ export default function ForYouPage() {
   const [opened, setOpened] = useState<Set<number>>(new Set())
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [drawerJob, setDrawerJob] = useState<string | null>(null)
-  // Rows this visit took off the list: the served total counts them until
-  // the next read, so the header subtracts them rather than going stale.
-  const [removed, remove] = useTakenOff(list.page)
 
   const loadStatuses = useCallback(() => {
     setStatusesFailed(false)
@@ -529,18 +525,6 @@ export default function ForYouPage() {
 
   const applied = appliedStatus(statuses)
   const notForMe = notForMeStatus(statuses)
-
-  const { update, nodes } = list
-  const drop = useCallback(
-    (jobId: number) => {
-      // Read from the rendered rows, not from a flag set inside the
-      // updater: React may run an updater after this function returns.
-      if (!nodes.some((n) => n.job_id === jobId)) return
-      update((rows) => rows.filter((n) => n.job_id !== jobId))
-      remove()
-    },
-    [nodes, update, remove],
-  )
 
   const toggleIn = (
     set: React.Dispatch<React.SetStateAction<Set<number>>>,
@@ -575,7 +559,7 @@ export default function ForYouPage() {
           }${dated ? `, applied ${fmtDate(dated)}` : ''}.`,
         )
         // Touched now, so it no longer belongs on this page.
-        drop(rec.job_id)
+        remove(rec.job_id)
       } catch (e) {
         setRowErrors((prev) => ({
           ...prev,
@@ -587,7 +571,7 @@ export default function ForYouPage() {
         setBusyId(null)
       }
     },
-    [applied, drop],
+    [applied, remove],
   )
 
   // A status set from the drawer touches the posting just as the row's
@@ -595,9 +579,9 @@ export default function ForYouPage() {
   const onRowPatched = useCallback(
     (id: string, patch: JobPatch) => {
       if (!patch.status && !patch.hidden) return
-      drop(Number(id))
+      remove(Number(id))
     },
-    [drop],
+    [remove],
   )
 
   // A rebuild asked for and not yet answered; after it answers, the
@@ -641,7 +625,7 @@ export default function ForYouPage() {
   const failedWithoutModel = ready && model === null && !!fitFailed
   const listed =
     !forbidden && !embeddingsOff && (!ready || (model !== null && !computing))
-  const total = list.total === null ? null : Math.max(0, list.total - removed)
+  const { total } = list
 
   // While a fit or the ranking after it is under way, ask the server how it
   // stands, without touching the rows being read; read the list again only
