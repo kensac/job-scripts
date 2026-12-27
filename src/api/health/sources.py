@@ -449,7 +449,7 @@ def _parked_batches() -> list[dict[str, Any]]:
     # that property for a while and verify_new now has it too.
     #
     # The threshold is the completion window of the vendor holding each of the
-    # task's batches (core.batch.dispatch.completion_window_seconds), the longest of
+    # task's batches (core.batch.dispatch.longest_window_seconds), the longest of
     # them when it waits on several, rather than a picked number of hours.
     # Inside it, waiting is what a batch is supposed to do; past it, the vendor
     # has broken its own promise AND poll_batches has failed to give up on it,
@@ -463,11 +463,7 @@ def _parked_batches() -> list[dict[str, Any]]:
         WHERE status = 'awaiting_batch'
         """
     ):
-        ids = list(r["ids"] or [])
-        window = max(
-            (dispatch.completion_window_seconds(b) for b in ids),
-            default=dispatch.completion_window_seconds(),
-        )
+        window = dispatch.longest_window_seconds(r["ids"] or [])
         secs = float(r["secs"] or 0)
         if secs <= window:
             continue

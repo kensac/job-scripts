@@ -101,6 +101,12 @@ def completion_window_seconds(batch_id: str | None = None) -> int:
     return _vendor_window(holder(batch_id) if batch_id is not None else "openai")
 
 
+def longest_window_seconds(batch_ids: list[str]) -> int:
+    """How long a task parked on these batches may wait: the longest of their
+    vendors' windows, or the default window when it has none."""
+    return max(map(completion_window_seconds, batch_ids), default=completion_window_seconds())
+
+
 def completion_windows() -> dict[str, int]:
     """Each vendor's completion window, for a query that bounds every batch by
     the shortest or longest before judging each by its own."""
