@@ -297,6 +297,27 @@ def test_a_reset_link_sets_the_password_once_and_ends_every_session(web, mailbox
     )
 
 
+def test_a_replaced_password_ends_every_link_mailed_before_it(web, mailbox):
+    _signup(web, "owner@example.test")
+    _set("signups_enabled", True)
+    second = TestClient(app, base_url="https://testserver")
+    _signup(second, "second@example.test")
+    for _ in range(2):
+        second.post("/v1/auth/password-reset", json={"email": "second@example.test"})
+    verify = _token(next(m for m in mailbox if m[0] == "email_verification")[2])
+    followed, unused = (_token(m[2]) for m in mailbox if m[0] == "password_reset")
+
+    def confirm(token: str) -> int:
+        return second.post(
+            "/v1/auth/password-reset/confirm",
+            json={"token": token, "new_password": "brand new pass"},
+        ).status_code
+
+    assert confirm(followed) == 200
+    assert confirm(unused) == 400
+    assert second.post("/v1/auth/verify-email", json={"token": verify}).status_code == 400
+
+
 def test_a_followed_reset_link_lifts_the_lock_and_asking_for_one_does_not(web, mailbox):
     _signup(web, "owner@example.test")
     _set("login_failures_per_account_hourly", 2)

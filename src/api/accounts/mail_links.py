@@ -62,3 +62,12 @@ def redeem(token: str, purpose: Purpose) -> int | None:
         (_hash(token), purpose),
     )
     return row["identity_id"] if row else None
+
+
+def retire(identity_id: int) -> None:
+    """Mark every unused link of this identity used, as replacing its
+    password does: each one signs in or sets a password by itself."""
+    db.execute(
+        "UPDATE account_tokens SET used_at = now() WHERE identity_id = %s AND used_at IS NULL",
+        (identity_id,),
+    )

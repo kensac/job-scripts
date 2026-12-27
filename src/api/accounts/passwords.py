@@ -18,7 +18,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 from api import db
-from api.accounts import access_tokens, sessions
+from api.accounts import access_tokens, mail_links, sessions
 
 _hasher = PasswordHasher()
 
@@ -76,8 +76,9 @@ def replace(
     identity_id: int, password_hash: str, *, keep_session_id: int | None, reset: bool
 ) -> int:
     """Store a new password hash on this password identity and end every
-    session of its person but `keep_session_id`, and every access token:
-    whoever held the old password may hold either. One transaction, so a
+    session of its person but `keep_session_id`, every access token, and
+    every mailed link not yet followed: whoever held the old password may
+    hold any of them. One transaction, so a
     password changed because it leaked never stands while the leak's sessions
     live on. Called inside a transaction that redeemed a mailed link, a
     failure here leaves the link unused too.
@@ -98,4 +99,5 @@ def replace(
             raise LookupError(f"no password identity {identity_id}")
         sessions.revoke_others(row["user_id"], keep_session_id=keep_session_id)
         access_tokens.revoke_all(row["user_id"])
+        mail_links.retire(identity_id)
     return row["user_id"]
