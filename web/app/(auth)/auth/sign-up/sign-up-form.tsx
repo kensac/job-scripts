@@ -31,6 +31,9 @@ export function SignUpForm() {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [mailed, setMailed] = useState<string | null>(null)
+  // Someone sent here on the way to a page still goes to it after
+  // signing in with the account they turn out to have.
+  const signInHref = `/auth/sign-in${next === '/' ? '' : `?next=${encodeURIComponent(next)}`}`
 
   if (methods.state === 'loading') {
     return <Heading title={t('signUp.title')} />
@@ -55,7 +58,7 @@ export function SignUpForm() {
         <Heading title={t('signUp.closedTitle')}>
           {t('signUp.closedBody')}
         </Heading>
-        <Link href="/auth/sign-in" className={quietLink}>
+        <Link href={signInHref} className={quietLink}>
           {t('signUp.toSignIn')}
         </Link>
       </>
@@ -136,7 +139,7 @@ export function SignUpForm() {
       )}
       <p className="mt-5 text-sm text-[var(--x-slate)]">
         {t('signUp.haveAccount')}{' '}
-        <Link href="/auth/sign-in" className={quietLink}>
+        <Link href={signInHref} className={quietLink}>
           {t('signIn.action')}
         </Link>
       </p>
