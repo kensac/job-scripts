@@ -14,6 +14,8 @@ import re
 import nh3
 from bs4 import BeautifulSoup
 
+from core.env import comma_list
+
 # Structure and emphasis, and nothing that executes, navigates on its own, or
 # pulls in another document. script/style/iframe/object/embed/form are absent
 # by omission rather than by a blocklist: anything not named here is dropped.
@@ -80,7 +82,7 @@ def _fetches_remotely(attr: str, value: str) -> bool:
     """Whether rendering this attribute contacts another host. A srcset lists
     several candidates and the browser picks any one of them, so one remote
     candidate is enough."""
-    candidates = value.split(",") if attr == "srcset" else [value]
+    candidates = comma_list(value) if attr == "srcset" else [value]
     return any(_REMOTE.match(candidate) for candidate in candidates)
 
 
