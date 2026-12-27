@@ -5,7 +5,6 @@ import type { Schema } from '@jobtracker/api-client'
 // Nothing here restates a response shape: a field the server adds, renames
 // or drops changes these types, and every reader of them fails to compile.
 
-export type TrackerUser = Schema<'BootstrappedUser'>
 export type Grants = Schema<'Grants'>
 export type BootstrapResponse = Schema<'Bootstrap'>
 
@@ -30,9 +29,6 @@ export type SettingsPut = Schema<'SettingsPut'>
  * form (which providers a key may be added for).
  */
 export type ModelCatalog = Schema<'ModelsResponse'>
-
-export type UsageSpendDay = Schema<'UserSpendDay'>
-export type UsageSpendPurpose = Schema<'UserSpendPurpose'>
 
 /** GET /user/usage: the bootstrap grants plus the caller-scoped spend
  *  aggregates. */

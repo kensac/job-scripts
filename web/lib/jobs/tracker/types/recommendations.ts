@@ -7,7 +7,6 @@ import type { Schema } from '@jobtracker/api-client'
 
 /** Yearly-normalised pay, as the board's comp columns carry it. */
 export type RecommendationPay = Schema<'Pay'>
-export type LikeApplication = Schema<'LikeApplication'>
 export type RecommendationCopy = Schema<'Copy'>
 export type Recommendation = Schema<'Recommendation'>
 export type TasteModel = Schema<'TasteModel'>
