@@ -46,6 +46,7 @@ import type {
 } from '@/lib/jobs/tracker/types'
 import { JobDetailDrawer } from '@/app/(tracker)/components/job-detail-drawer'
 import { asListError } from '@/app/(tracker)/components/list-error'
+import { useTakenOff } from '@/app/(tracker)/components/taken-off'
 import {
   appliedStatus,
   notForMeStatus,
@@ -516,7 +517,7 @@ export default function ForYouPage() {
   const [drawerJob, setDrawerJob] = useState<string | null>(null)
   // Rows this visit took off the list: the served total counts them until
   // the next read, so the header subtracts them rather than going stale.
-  const [removed, setRemoved] = useState(0)
+  const [removed, remove] = useTakenOff(list.page)
 
   const loadStatuses = useCallback(() => {
     setStatusesFailed(false)
@@ -538,9 +539,9 @@ export default function ForYouPage() {
         dropped = next.length !== nodes.length
         return next
       })
-      if (dropped) setRemoved((n) => n + 1)
+      if (dropped) remove()
     },
-    [update],
+    [update, remove],
   )
 
   const toggleIn = (
@@ -622,7 +623,6 @@ export default function ForYouPage() {
       .finally(() => {
         setRebuilding(false)
         setRestarted(false)
-        setRemoved(0)
         refresh()
       })
   }, [refresh])
@@ -655,7 +655,6 @@ export default function ForYouPage() {
         .then((r) => {
           if (!r.training) {
             setRestarted(false)
-            setRemoved(0)
             refresh()
           }
         })
@@ -682,7 +681,6 @@ export default function ForYouPage() {
               <RefreshButton
                 onClick={() => {
                   setRestarted(false)
-                  setRemoved(0)
                   list.refresh()
                 }}
                 loading={list.refreshing}

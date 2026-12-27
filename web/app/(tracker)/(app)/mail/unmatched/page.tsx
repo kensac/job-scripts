@@ -32,6 +32,7 @@ import type { UserMailList, UserMailRow } from '@/lib/jobs/tracker/types'
 import { MessageAssignModal } from '@/app/(tracker)/components/message-assign-modal'
 import { MessageReader } from '@/app/(tracker)/components/message-reader'
 import { asListError } from '@/app/(tracker)/components/list-error'
+import { useTakenOff } from '@/app/(tracker)/components/taken-off'
 
 /** Comma list to a trimmed, empty-filtered set: shared by init and by
  *  ViewBar's onApply, which hands params back in the same shape. */
@@ -112,7 +113,7 @@ export default function UnmatchedQueuePage() {
   })
   // Messages placed this visit: they leave the queue at once, and the
   // served total counts them until the next read.
-  const [placed, setPlaced] = useState(0)
+  const [placed, place] = useTakenOff(list.page)
   const total = list.total === null ? null : Math.max(0, list.total - placed)
 
   const filtered = kindFilter.length > 0 || debouncedSearch !== ''
@@ -124,13 +125,7 @@ export default function UnmatchedQueuePage() {
         count={total !== null ? fmtInt(total) : undefined}
         description="Job mail that reached no application, oldest first. Say where each belongs, or that it belongs nowhere. Recruiter approaches the matcher declined on purpose are not here."
         actions={
-          <RefreshButton
-            onClick={() => {
-              setPlaced(0)
-              list.refresh()
-            }}
-            loading={list.refreshing}
-          />
+          <RefreshButton onClick={list.refresh} loading={list.refreshing} />
         }
       />
 
@@ -255,7 +250,7 @@ export default function UnmatchedQueuePage() {
             setAssigning(null)
             // Placed, so it leaves the queue; the pages already read stay.
             list.update((rows) => rows.filter((r) => r.id !== messageId))
-            setPlaced((n) => n + 1)
+            place()
           }}
         />
       )}
