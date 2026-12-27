@@ -81,6 +81,19 @@ def test_absence_from_an_aggregator_is_not_listed_and_a_partial_pull_records_non
     assert _history("feed")[-1] == (B, "not_listed")
 
 
+def test_a_source_that_becomes_authoritative_unlists_what_it_had_left_out():
+    """`not_listed` keeps a posting available, so a source whose pulls became
+    authoritative has to say the absence again, as a closure."""
+    make_source("feed")
+    _pull("feed", [_posting(A), _posting(B)], {A, B}, "not_listed")
+    _pull("feed", [_posting(A)], {A}, "not_listed")
+    assert _available(B) is True
+    assert _pull("feed", [_posting(A)], {A}, "unlisted") == {"unlisted": 1}
+    assert _history("feed")[-1] == (B, "unlisted")
+    assert _available(B) is False
+    assert _pull("feed", [_posting(A)], {A}, "unlisted") == {}
+
+
 def test_a_feed_flagging_a_posting_inactive_unlists_it():
     _pull("feed", [_posting(A)], {A}, "not_listed")
     _pull("feed", [_posting(A, active=False)], {A}, "not_listed")
