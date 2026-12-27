@@ -410,8 +410,11 @@ jobs:
   # account for the complete collection before this gate can be green. There
   # is no exemption for an auto-fix push: that run fails in `gate`, so a green
   # `check` only ever comes from a run that judged the commit it started from.
+  # Not `always()`: that keeps this job queued for a runner after the run is
+  # cancelled, and until it gets one the cancelled run holds the concurrency
+  # group, so the newer commit's run cannot start queueing.
   check:
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [gate, static, extension, web, api-client, api-compat, tests]
     runs-on: ubuntu-latest
     permissions:
