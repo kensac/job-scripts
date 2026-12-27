@@ -80,12 +80,24 @@ async def handle_sync_gmail(task_id: int, payload: dict[str, Any]) -> None:
 
     Run in a thread so blocking Gmail and database calls do not stall the
     worker's event loop.
+
+    One mailbox's failure does not keep the mailboxes after it from syncing,
+    as in `tasks.mail.imap_sync`: each is attempted, and the task then fails
+    with the first failure, so a dead grant or a provider error is still
+    heard of.
     """
     user_ids = [payload["user_id"]] if payload.get("user_id") else connected_user_ids()
+    failure: Exception | None = None
     for user_id in user_ids:
-        await asyncio.to_thread(_sync_one, task_id, user_id)
+        try:
+            await asyncio.to_thread(_sync_one, task_id, user_id)
+        except Exception as exc:
+            logger.exception("gmail sync failed for user %s", user_id)
+            failure = failure or exc
     if MAIL_CLASSIFICATION_ENABLED.read():
         enqueue("classify_mail", {}, dedupe_key=None)
+    if failure is not None:
+        raise failure
 
 
 def _sync_one(task_id: int, user_id: int) -> None:

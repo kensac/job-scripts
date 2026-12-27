@@ -289,6 +289,30 @@ async def test_sync_lets_needsreconnect_propagate(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_one_failing_mailbox_does_not_stop_the_mailboxes_after_it(monkeypatch):
+    """Users sync in id order, so a mailbox that fails every cycle would
+    otherwise keep everyone after it from ever syncing. The task still fails."""
+    failing, healthy = make_user(), make_user()
+    _connect(failing)
+    _connect(healthy)
+    monkeypatch.setattr(mail_sync, "connected_user_ids", lambda: [failing, healthy])
+
+    def page(user_id, **_kw):
+        if user_id == failing:
+            raise mail_sync.gmail.GmailError("gmail 500")
+        return ["a"], None
+
+    monkeypatch.setattr(mail_sync.gmail, "list_message_page", page)
+    monkeypatch.setattr(mail_sync.gmail, "fetch_message", lambda *_args: _message("<a@x>"))
+    monkeypatch.setattr(mail_sync, "_reconcile_one", lambda *_args: None)
+    monkeypatch.setattr(mail_sync, "set_progress", lambda *_args, **_kw: None)
+    monkeypatch.setattr(mail_sync, "enqueue", lambda *_args, **_kw: None)
+    with pytest.raises(mail_sync.gmail.GmailError, match="gmail 500"):
+        await mail_sync.handle_sync_gmail(1, {})
+    assert _stored_count(healthy) == 1
+
+
+@pytest.mark.asyncio
 async def test_sync_lets_providererror_propagate_without_killing_the_grant(monkeypatch):
     """Retryable is not dead. A transient provider failure must fail the task
     and leave the credential alone, or a bad afternoon at Google disconnects
