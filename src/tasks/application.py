@@ -212,10 +212,11 @@ async def draft_rows(
         return 0
     if config is None:
         _, config = load_config(user_id)
-    if config.key_source == "owner" and config.provider == "openai":
+    if config.key_source == "owner":
         # The fleet's sanctioned writer, overridable from the task screen like
-        # any other step; the tokens are the person's, booked below, so the
-        # standard caller is told not to book them against the fleet as well.
+        # any other step, whatever model the person chats with; the tokens are
+        # the person's, booked below, so the standard caller is told not to
+        # book them against the fleet as well.
         _set_draft_progress(task_id, f"{len(specs)} draft(s) submitted (half price)", len(specs))
         return await _batch_drafts(task_id, user_id, specs, kind, resumed=False)
     return await _draft_live(task_id, user_id, specs, config, kind)
