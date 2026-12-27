@@ -3,8 +3,16 @@
 # auto-discovers a .gitleaks.toml allowlist at the repo root if one is added.
 name: gitleaks
 
+# A pull request is scanned once, by pull_request, which covers every commit
+# it adds; a merge queue batch is scanned the same way through its own pull
+# request. A push is scanned only on main, for a commit that got there without
+# one. Scanning every branch push as well ran `scan` twice on each commit of
+# each pull request. A branch with no pull request is not scanned until it
+# has one.
 on:
   push:
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
 
