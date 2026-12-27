@@ -90,8 +90,9 @@ def read_clearcompany(url: str, company: str) -> list[JobPosting]:
     answers 404. Musco listed 22 of 22 on 2026-11-28. Rows name no
     employer, and `postedDate` only where the site shows it. A posting is
     kept at its page on the tenant's portal, the apply link without
-    `/apply`. A page shorter than asked before the count is reached, or a
-    posting seen twice, leaves the pull partial.
+    `/apply`. A page shorter than asked before the count is reached, a
+    posting seen twice, or fewer postings than the largest count any page
+    stated leaves the pull partial.
     """
     site = CLEARCOMPANY_LIST.fullmatch(urlparse(url).path)
     if site is None:
@@ -99,7 +100,7 @@ def read_clearcompany(url: str, company: str) -> list[JobPosting]:
     endpoint = f"https://{CLEARCOMPANY_API}/v1/{site.group(1)}"
     jobs: dict[str, dict] = {}
     complete = True
-    index = 0
+    index = total = 0
     while True:
         resp = paced_get(
             endpoint, params={"pageIndex": str(index), "pageSize": str(_CLEARCOMPANY_PAGE)}
@@ -107,7 +108,7 @@ def read_clearcompany(url: str, company: str) -> list[JobPosting]:
         resp.raise_for_status()
         body = resp.json()
         page = body["results"]
-        total = int(body["totalCount"])
+        total = max(total, int(body["totalCount"]))
         for job in page:
             if job["id"] in jobs:
                 complete = False
