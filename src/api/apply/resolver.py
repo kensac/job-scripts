@@ -91,7 +91,8 @@ def resolve(user_id: int, job_id: int | None, fields: list[Field_]) -> list[Reso
             # first. A draft or a banked answer is the person's own text, so a
             # "|" in it is part of the answer.
             if rung == "profile":
-                value = value.split("|")[0].strip()
+                value = value.split("|")[0]
+            value = value.strip()
         elif value is not None and form_field.options:
             picked = pick_option(value, form_field.options)
             if picked is None:
