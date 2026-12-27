@@ -211,10 +211,18 @@ class Flow:
     link_user_id: int | None
     # A built-in invitation's token, carried to the account it creates.
     invite: str | None = None
+    # The browser session that asked for the link; None through the proxy,
+    # which has no session of this API's.
+    link_session_id: int | None = None
 
 
 def new_flow(
-    provider: Provider, *, return_to: str, link_user_id: int | None, invite: str | None = None
+    provider: Provider,
+    *,
+    return_to: str,
+    link_user_id: int | None,
+    invite: str | None = None,
+    link_session_id: int | None = None,
 ) -> Flow:
     return Flow(
         provider=provider.id,
@@ -225,6 +233,7 @@ def new_flow(
         return_to=return_to,
         link_user_id=link_user_id,
         invite=invite,
+        link_session_id=link_session_id,
     )
 
 

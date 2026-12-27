@@ -129,6 +129,7 @@ class LinkStarted(BaseModel):
 def start_link(
     provider_id: str,
     body: LinkBody,
+    request: Request,
     response: Response,
     user: AuthedUser = Depends(require_user),
 ) -> LinkStarted:
@@ -140,7 +141,13 @@ def start_link(
         raise refuse(404, "NOT_FOUND", "no such sign-in provider")
     if user.via == "token":
         raise refuse(403, "TOKEN_NOT_ALLOWED", "link a provider from a signed-in browser")
-    flow = oidc.new_flow(provider, return_to=_safe_return(body.return_to), link_user_id=user.id)
+    current: sessions.SessionUser | None = getattr(request.state, "session", None)
+    flow = oidc.new_flow(
+        provider,
+        return_to=_safe_return(body.return_to),
+        link_user_id=user.id,
+        link_session_id=current.session_id if current else None,
+    )
     try:
         target = oidc.authorization_url(provider, flow, redirect_uri(provider.id))
     except oidc.ProviderError as exc:
@@ -184,6 +191,12 @@ def callback(
     flow = _flow(request, provider_id, state)
     if flow is None or not code:
         return _failed("SIGN_IN_EXPIRED")
+    if flow.link_session_id is not None:
+        # A link is the session's write, finished here: signing out or a
+        # password change since it started ends it with the session.
+        current = sessions.resolve(request.cookies.get(sessions.COOKIE, ""))
+        if current is None or current.session_id != flow.link_session_id:
+            return _failed("SIGN_IN_EXPIRED")
     try:
         claims = oidc.redeem(provider, flow, code, redirect_uri(provider.id))
     except oidc.ProviderMisconfigured:

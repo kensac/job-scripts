@@ -277,6 +277,22 @@ def test_a_signed_in_person_adds_a_provider_to_their_account(web_owner, idp):
     assert [n["provider"] for n in listed["nodes"]] == [None, "idp"]
 
 
+def test_a_link_ends_with_the_session_that_started_it(web_owner, idp):
+    web_owner.follow_redirects = False
+    csrf = web_owner.get("/v1/auth/session").json()["csrf_token"]
+    started = web_owner.post(
+        "/v1/auth/oidc/idp/link", json={}, headers={"X-CSRF-Token": csrf}
+    ).json()
+    query = parse_qs(urlsplit(started["authorization_url"]).query)
+    idp.pending["nonce"] = query["nonce"][0]
+    db.execute("UPDATE user_sessions SET revoked_at = now()")
+    done = web_owner.get(
+        "/v1/auth/oidc/idp/callback", params={"code": "code-1", "state": query["state"][0]}
+    )
+    assert _error(done) == "SIGN_IN_EXPIRED"
+    assert db.query("SELECT kind FROM user_identities") == [{"kind": "password"}]
+
+
 def test_an_identity_held_by_someone_else_is_not_linked(web_owner, idp):
     _set("signups_enabled", True)
     _sign_in(_browser(), idp)  # someone else already signs in with subject-1
