@@ -457,6 +457,44 @@ async def test_reconciliation_refuses_unsplittable_provider_page(monkeypatch, se
     assert cursor == {"ranges": [[10, 11]], "completed_at": None}
 
 
+def test_reconciliation_moves_past_a_message_deleted_after_it_was_listed(monkeypatch, set_config):
+    """Gmail answers 404 for a listed id once the message is deleted for good.
+    The cursor only drops ids that were read, so a raised 404 held it there on
+    every later sync."""
+    uid = make_user()
+    set_config("mail_reconciliation_ranges_per_cycle", 1)
+    _start_cursor(uid, [[0, 20]])
+    monkeypatch.setattr(grants, "get_access_token", lambda _user_id: "token")
+
+    class Response:
+        def __init__(self, status_code: int, payload: dict) -> None:
+            self.status_code = status_code
+            self.text = str(payload)
+            self._payload = payload
+
+        def json(self) -> dict:
+            return self._payload
+
+    def get(url, **_kw):
+        if url.endswith("/messages"):
+            return Response(200, {"messages": [{"id": "gone"}, {"id": "kept"}]})
+        if url.endswith("/gone"):
+            return Response(404, {"error": "Requested entity was not found."})
+        headers = [{"name": "Message-ID", "value": "<kept@x>"}]
+        return Response(200, {"id": "kept", "payload": {"headers": headers}})
+
+    monkeypatch.setattr(mail_sync.gmail.requests, "get", get)
+    monkeypatch.setattr(mail_sync, "set_progress", lambda *_args, **_kw: None)
+    mail_sync._reconcile_one(1, uid)
+    cursor = db.query_one(
+        "SELECT pending_ids, completed_at IS NOT NULL AS completed "
+        "FROM gmail_scan_cursors WHERE user_id = %s",
+        (uid,),
+    )
+    assert cursor == {"pending_ids": [], "completed": True}
+    assert _stored_count(uid) == 1
+
+
 @pytest.mark.asyncio
 async def test_reconciliation_keeps_unfetched_ids_after_cycle_budget(monkeypatch, set_config):
     uid = make_user()
