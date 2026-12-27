@@ -211,3 +211,17 @@ test("Lever fills an employment card's end date when its labels are Start date a
   operation.finish();
   await window.happyDOM.close();
 });
+
+test("Lever's cards take a profile date written with its month's name", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 8, 1) });
+  const question = (label: string, n: number) => `<div class="application-question"><div class="application-label">${label}</div><input name="cards[e][field${n}]"></div>`;
+  const { window, context, operation } = dom(`<form id="application-form"><div data-qa="additional-cards"><h4>Education</h4>${question("School", 0)}${question("Graduated?", 1)}</div><div data-qa="additional-cards"><h4>Employment</h4>${question("Company", 2)}${question("Start date", 3)}${question("End date", 4)}</div></form>`);
+  context.profile = { education: [{ school: "State University", end: "May 2026" }], experience: [{ company: "Acme", start: "June 2022", end: "Aug 2024" }] };
+  const adapter: Adapter = lever(context);
+  const fields = await adapter.read();
+  operation.start();
+  for (const field of fields) assert.equal(await adapter.fill(field, null, null), true);
+  assert.deepEqual([...document.querySelectorAll("input")].map(input => input.value), ["State University", "Yes", "Acme", "06/01/2022", "08/01/2024"]);
+  operation.finish();
+  await window.happyDOM.close();
+});
