@@ -115,6 +115,7 @@ def test_an_ats_serving_many_companies_is_never_flagged():
         _app(uid, company, "us.greenhouse-mail.io", i)
 
     signal = mail_pipeline.sender_signal(uid)
+    assert len(signal) == 4
     for value in signal.values():
         assert value.sender_is_ats is True
         assert value.review_suggested is False, "an ATS is an intermediary on purpose"
@@ -130,6 +131,7 @@ def test_two_companies_is_below_the_threshold():
     _app(uid, "Company Two", "shared.test", 2)
 
     signal = mail_pipeline.sender_signal(uid)
+    assert len(signal) == 2
     assert all(v.review_suggested is False for v in signal.values())
     assert all(v.sender_company_count == 2 for v in signal.values())
 
