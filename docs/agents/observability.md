@@ -32,7 +32,8 @@ grant access to a subject.
 Interactive admission returns a conflict for pending, running, waiting or
 parked work. Scheduled ingestion skips sources with pending work, may queue
 behind an hourly pull already running, and respects longer source intervals
-after running or successful work. Keep these checks in admission. Terminal
+after running or successful work. Those scheduled checks are one set-based query
+in `api.worker_lifecycle.scheduling`, not in admission. Terminal
 status alone does not prevent a new run; intervals and per-cycle dedupe keys
 still apply.
 Cancellation remains an atomic transition from active states. Queue claim and

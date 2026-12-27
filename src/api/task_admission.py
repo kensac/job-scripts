@@ -23,7 +23,6 @@ from typing import Any, Literal, TypeIs
 from pydantic import BaseModel, ConfigDict
 
 from api import db, events, queue, task_history
-from api.sources import cadence
 from api.task_priority import Priority
 from core import catalog, payload_versions
 from core.pool import in_transaction
@@ -71,11 +70,9 @@ EnqueuedKind = Literal["extract_upload", "ingest_source", "train_taste"]
 TaskKind = Literal["application_draft", EnqueuedKind]
 
 
-def in_flight(
-    kind: TaskKind, subject: dict[str, Any], *, statuses: tuple[str, ...] = ACTIVE_STATUSES
-) -> InFlight | None:
+def in_flight(kind: TaskKind, subject: dict[str, Any]) -> InFlight | None:
     clauses = ["kind = %(kind)s", "status = ANY(%(statuses)s)"]
-    params: dict[str, Any] = {"kind": kind, "statuses": list(statuses)}
+    params: dict[str, Any] = {"kind": kind, "statuses": list(ACTIVE_STATUSES)}
     for index, (key, value) in enumerate(subject.items()):
         expression = f"payload->>%(key{index})s"
         if isinstance(value, int):
@@ -104,15 +101,11 @@ def enqueue(
     payload: dict[str, Any],
     *,
     priority: Priority,
-    scheduled: bool = False,
-    dedupe_key: str | None = None,
 ) -> Admission:
     """Admit `kind` for `subject` in a transaction of its own and announce
     the new task once it is committed."""
     with db.transaction():
-        admission = admit(
-            kind, subject, payload, priority=priority, scheduled=scheduled, dedupe_key=dedupe_key
-        )
+        admission = admit(kind, subject, payload, priority=priority)
     if admission.task_id is not None:
         events.publish_task(admission.task_id)
     return admission
@@ -124,7 +117,6 @@ def admit(
     payload: dict[str, Any],
     *,
     priority: Priority,
-    scheduled: bool = False,
     dedupe_key: str | None = None,
 ) -> Admission:
     """Insert `kind` for `subject` unless a task for it is in flight, with
@@ -138,8 +130,6 @@ def admit(
 
     Runs in the caller's transaction, which holds the lock until it commits;
     the caller announces the task after that (events.publish_task)."""
-    if scheduled and kind != "ingest_source":
-        raise ValueError("scheduled admission requires an ingest source")
     if not in_transaction():
         raise RuntimeError("admit runs inside the caller's transaction")
     # Lock a stable domain row, including when no task exists yet. Upload
@@ -147,9 +137,7 @@ def admit(
     # that same lock rather than introducing a second lock order.
     if kind == "ingest_source":
         owner = db.query_one(
-            f"SELECT active, {cadence.INTERVAL_SQL} AS interval_hours "
-            "FROM sources s WHERE name = %(source)s FOR UPDATE",
-            {"source": subject["source"], **cadence.params()},
+            "SELECT name FROM sources WHERE name = %s FOR UPDATE", (subject["source"],)
         )
     elif kind == "train_taste":
         # A person's fit: their own row, so two clicks queue one fit.
@@ -162,24 +150,11 @@ def admit(
         )
     if owner is None:
         raise LookupError("task subject no longer exists")
-    statuses = ("pending",) if scheduled else ACTIVE_STATUSES
-    conflict = in_flight(kind, subject, statuses=statuses)
+    conflict = in_flight(kind, subject)
     if conflict:
         if conflict.status == "pending":
             queue.raise_priority([conflict.id], priority)
         return Admission(conflict=conflict)
-    if scheduled:
-        if not owner["active"]:
-            return Admission()
-        # Scheduled hourly pulls may queue behind a running pull. Longer
-        # source intervals also respect recent successful/in-flight work.
-        if owner["interval_hours"] > 1 and db.query_one(
-            "SELECT 1 FROM tasks WHERE kind = 'ingest_source' "
-            "AND payload->>'source' = %s AND status IN ('running', 'done') "
-            "AND created_at > now() - make_interval(hours => %s)",
-            (subject["source"], owner["interval_hours"]),
-        ):
-            return Admission()
     if kind == "extract_upload":
         if payload.get("force"):
             catalog.set_extraction_status(subject["job_id"], "pending")
