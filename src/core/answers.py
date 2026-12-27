@@ -73,7 +73,8 @@ class VerifyVerdict(BaseModel):
 VERIFY_INPUT_CHARS = 20000
 
 
-_VERIFY_INSTRUCTIONS = (
+# The two axes, asked the same way alone and in the joint request below.
+_VERIFY_AXES = (
     "Evaluate this job posting on two independent axes.\n"
     "is_closed: true ONLY on posting-specific signals (no longer available/accepting, "
     "position filled, expired, deadline passed, job not found, 404). Site-wide errors, "
@@ -84,6 +85,8 @@ _VERIFY_INSTRUCTIONS = (
     "Public Trust), explicit no-sponsorship ('will not sponsor', 'no H1B'), or F1-not-"
     "eligible. Do NOT flag preferences, sponsorship offered, or application questions. "
     "When in doubt: false.\n"
+)
+_VERIFY_INSTRUCTIONS = _VERIFY_AXES + (
     "closed_reason / clearance_reason: <=20 words each, citing the specific text that "
     "decided that axis. They are read when a human asks why a posting was ruled out, so "
     "quote the signal rather than restating the verdict."
@@ -117,19 +120,12 @@ VERIFICATION_REQUEST = VerificationRequestRecipe(
 # Aerospace 33 vs 32 (every paired sign test p=1.0); output 174 -> 127 tokens.
 # The plain request keeps its wording, because reverify's unchanged-page reuse
 # keys on that exact question.
-_REASONS_ALWAYS = (
-    "closed_reason / clearance_reason: <=20 words each, citing the specific text that "
-    "decided that axis. They are read when a human asks why a posting was ruled out, so "
-    "quote the signal rather than restating the verdict."
-)
-_JOINT_VERIFY_INSTRUCTIONS = _VERIFY_INSTRUCTIONS.replace(
-    _REASONS_ALWAYS,
+_JOINT_VERIFY_INSTRUCTIONS = _VERIFY_AXES + (
     "closed_reason / clearance_reason: when that axis is true, <=20 words citing the specific "
     "text that decided it; they are read when a human asks why a posting was ruled out, so "
     "quote the signal rather than restating the verdict. When that axis is false, an empty "
-    "string.",
+    "string."
 )
-assert _JOINT_VERIFY_INSTRUCTIONS != _VERIFY_INSTRUCTIONS
 
 
 # A fixed description of the input, ahead of the questions. It adds no rule; it
