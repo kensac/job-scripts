@@ -74,6 +74,7 @@ function fakeDom() {
       createMover: () => ({ load: async () => {}, reset() {}, applyAnchor() {}, avoid() {}, placed: false }),
       addEventListener: () => {},
       requestAnimationFrame: () => {},
+      AbortController,
       ResizeObserver: class { observe() {} },
     },
   };

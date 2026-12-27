@@ -73,7 +73,8 @@ const validAnchor = (a) =>
 
 const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-export function createMover({ panel, root, host }) {
+/** `signal` ends its listeners on the page when the panel is removed. */
+export function createMover({ panel, root, host, signal }) {
   let anchor = null;
   let drag = null;
   const live = document.createElement("div");
@@ -213,8 +214,8 @@ export function createMover({ panel, root, host }) {
   const person = (ev) => {
     if (ev.isTrusted && !host.contains(ev.target)) gesture = ev.timeStamp;
   };
-  document.addEventListener("pointerdown", person, true);
-  document.addEventListener("keydown", person, true);
+  document.addEventListener("pointerdown", person, { capture: true, signal });
+  document.addEventListener("keydown", person, { capture: true, signal });
   function avoid(ev) {
     if (ev && !(ev.timeStamp - gesture <= GESTURE_MS)) return;
     const el = document.activeElement;
@@ -232,10 +233,10 @@ export function createMover({ panel, root, host }) {
     if (overlaps(home, field)) tuck();
     else untuck();
   }
-  document.addEventListener("focusin", avoid, true);
+  document.addEventListener("focusin", avoid, { capture: true, signal });
   panel.addEventListener("pointerenter", untuck);
   panel.addEventListener("focusin", untuck);
-  addEventListener("resize", applyAnchor, { passive: true });
+  addEventListener("resize", applyAnchor, { passive: true, signal });
 
   return { load, reset, applyAnchor, avoid, get placed() { return !!anchor; } };
 }
