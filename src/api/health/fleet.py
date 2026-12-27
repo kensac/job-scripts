@@ -14,15 +14,12 @@ opened resolve after the grace period like any other.
 
 from __future__ import annotations
 
-import logging
 from collections import Counter
 from typing import Any
 
 from api import db, fleet, hosts
 from api.config_keys.health import FLEET_ROLL_MINUTES, QUEUE_STALL_MINUTES
 from api.health.evidence import _int_from, _pct
-
-logger = logging.getLogger(__name__)
 
 # Below this many page fetches a worker's failure rate is noise.
 MIN_FETCH_SAMPLES = 20

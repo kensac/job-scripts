@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from api import db, fleet
@@ -12,8 +11,6 @@ from api.config_keys.health import (
     INGEST_OVERDUE_HOURS,
     QUEUE_STALL_MINUTES,
 )
-
-logger = logging.getLogger(__name__)
 
 
 def _detect_queue() -> list[dict[str, Any]]:

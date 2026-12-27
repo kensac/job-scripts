@@ -2,11 +2,6 @@
 
 from __future__ import annotations
 
-import logging
-
-logger = logging.getLogger(__name__)
-
-
 # What an alert's `subject` actually holds, per detector.
 #
 # It is not one kind of thing: two detectors put a source in it, one a host,

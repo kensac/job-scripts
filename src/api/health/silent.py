@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from datetime import timedelta
 from typing import Any
 
@@ -13,9 +12,6 @@ from api.fleet import WORKER_FRESH
 from api.health.evidence import _int_from
 from api.health.notifications import due_alerts
 from api.queue import RETRIES_SPENT
-
-logger = logging.getLogger(__name__)
-
 
 # The sweeps whose "done" is a row written. A poll that finds no batch
 # terminal and a mail sync with nothing new both finish done with 0 of N and
