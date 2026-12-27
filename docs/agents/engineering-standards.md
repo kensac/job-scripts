@@ -365,7 +365,8 @@ third-party code written for eager imports, pytest among them.
 
 `pyright` checks every package under `src` that runs: `src/api`, `src/core`
 and `src/tasks`, listed in `pyrightconfig.json`. A new top-level package goes
-into `include` in the change that creates it. Code outside the list is not
+into `include` in the change that creates it; `tools/evaluation` is listed
+too. Code outside the list is not
 type-checked, however green the check is. Editors and `pyright` use the
 repository `.venv`. `pythonVersion` is the
 interpreter the image runs (`deploy/Dockerfile`), because typeshed's stubs

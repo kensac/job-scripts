@@ -963,7 +963,7 @@ relays the consent of the one person it fills for, who asked for every
 required field to be filled. Repeated groups (education, experience) are filled one entry per profile
 row: the add button, the entry's container, the nested fields by the
 table's name for each (which also carries the date format the field
-wants, `start_date_slashes_MMYYYY`), the save step; the resolve response
+wants, such as `"date": "MM/YYYY"`), the save step; the resolve response
 carries the profile's rows for it. Ashby, Greenhouse and Lever keep their
 hand-written adapter factories, which own their build entries; the registry
 rejects duplicate adapter names. The Greenhouse reader also reads the employer's own
@@ -1017,8 +1017,8 @@ Lever reads plain HTML. A form page maps back to the posting through
 Lever's /apply, Greenhouse's two hosts and its embed url.
 
 **A board row change is an event too.** Every write to a board row, from
-the board's own patch or the extension's submit, ends in `_write_board_row`
-and publishes `{"type": "board_row", job_id, status, date_applied,
+the board's own patch or the extension's submit, ends in
+`api.board.person_state.write_board_row` and publishes `{"type": "board_row", job_id, status, date_applied,
 hidden}` on the person's feed. A status written at submit time is not a
 task, so the task events never carried it and the board waited for a
 reload to move the row; a view holding the board moves or drops the row on

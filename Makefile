@@ -81,7 +81,7 @@ lint:           ## report lint findings (add ARGS=--fix to apply)
 fmt:            ## format the codebase (ARGS=--check only reports)
 	ruff format $(PY_TREES) $(ARGS)
 
-types:          ## type-check the live code (src/api, src/core, src/tasks)
+types:          ## type-check what pyrightconfig.json lists: the live code, tests, tools/evaluation
 	pyright
 
 coverage:       ## measure test coverage (never gated, see docs/agents)
