@@ -174,7 +174,7 @@ def _model_health() -> dict[str, BatchHealth]:
     `failed_requests` over `requests` is the rate that matters - a model can
     complete every batch while failing lines inside them, which is what a
     schema the model keeps breaking looks like. Both count finished batches
-    only: a batch in flight has not reported its failures yet.
+    only: a batch in flight has not reported all its failures yet.
     """
     rows = db.query_as(
         BatchHealth,
