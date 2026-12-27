@@ -82,20 +82,14 @@ def _fold(vectors: Any, identities: list[recommendations.JobIdentity]) -> list[i
 def compute(user_id: int, run_id: int, window_days: int) -> dict[str, int]:
     """Rank the person's pool with their latest taste model, fold copies,
     and replace their stored ranking with it; what was stored. Nothing is
-    stored before they have a model. A pool that is now empty replaces the
-    ranking too: the stored rows passed conditions that no longer hold."""
+    stored before they have a model; an empty pool stores an empty ranking."""
     import numpy as np
 
-    rows = db.query(
-        recommendations.pool_sql(GATE, KEPT), {**params(user_id), "window_days": window_days}
-    )
-    if rows:
-        model_id = rows[0]["model_id"]
-    else:
-        model = db.query_one(taste.latest_sql(), params(user_id))
-        if model is None:
-            return {"postings": 0, "rows": 0}
-        model_id = model["id"]
+    person = params(user_id)
+    model = db.query_one(taste.latest_sql(), person)
+    if model is None:
+        return {"postings": 0, "rows": 0}
+    rows = db.query(recommendations.pool_sql(GATE, KEPT), {**person, "window_days": window_days})
     copy_of = (
         _fold(
             np.array([r["embedding"] for r in rows], dtype=np.float32),
@@ -128,7 +122,7 @@ def compute(user_id: int, run_id: int, window_days: int) -> dict[str, int]:
             "VALUES (%s, %s, %s, %s) ON CONFLICT (user_id) DO UPDATE SET "
             "run_id = EXCLUDED.run_id, model_id = EXCLUDED.model_id, "
             "postings = EXCLUDED.postings, computed_at = now()",
-            (user_id, run_id, model_id, len(rows)),
+            (user_id, run_id, model["id"], len(rows)),
         )
     return {"postings": len(rows), "rows": sum(c is None for c in copy_of)}
 
