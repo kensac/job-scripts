@@ -23,7 +23,10 @@ from core.fetching.boards.formats import (
 
 logger = logging.getLogger(__name__)
 
-# Consecutive failed pulls before alerting. Three in a row is three hours of the same thing.
+# How many consecutive failed ingests mean a board is broken rather than
+# unlucky. Measured over the week to 2026-09-04: no source failed more than
+# once, and every failure was transient (a closed connection during a roll,
+# a thread limit). Three in a row is three hours of the same thing.
 INGEST_FAILURE_STREAK = 3
 
 # How far back a format's daily rate of boards beginning to fail is read,
