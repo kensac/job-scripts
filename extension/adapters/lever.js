@@ -173,7 +173,8 @@ export function createAdapter(context) {
         put(cardControl(block, /^(title|position)/), row.title);
         put(cardControl(block, /^(location|city, state|city)/), row.location);
         put(cardControl(block, /^date|start/), row.start ? mmddyyyy(row.start) : null);
-        put(cardControl(block, /^date|end/, 1), row.current ? null : row.end ? mmddyyyy(row.end) : null);
+        // The label that says it ends, else the second of two "Date ..." labels.
+        put(cardControl(block, /^end/) || cardControl(block, /^date|end/, 1), row.current ? null : row.end ? mmddyyyy(row.end) : null);
         const y1 = year(row.start);
         const y2 = row.current ? String(new Date().getFullYear()) : year(row.end);
         put(cardControl(block, /^years/), y1 && y2 ? String(Math.max(0, y2 - y1)) : null);

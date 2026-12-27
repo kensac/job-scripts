@@ -197,3 +197,17 @@ test("Greenhouse's application form is not a confirmation", async () => {
   assert.equal(greenhouse(context).submitted(), false);
   await window.happyDOM.close();
 });
+
+test("Lever fills an employment card's end date when its labels are Start date and End date", async () => {
+  const question = (label: string, n: number) => `<div class="application-question"><div class="application-label">${label}</div><input name="cards[e][field${n}]"></div>`;
+  const { window, context, operation } = dom(`<form id="application-form"><div data-qa="additional-cards"><h4>Employment</h4>${question("Company", 0)}${question("Start date", 1)}${question("End date", 2)}${question("Recommended by", 3)}</div></form>`);
+  context.profile = { experience: [{ company: "Acme", start: "2020-01", end: "2022-06" }] };
+  const adapter: Adapter = lever(context);
+  const fields = await adapter.read();
+  assert.deepEqual(fields.map(field => field.key), ["experience"]);
+  operation.start();
+  assert.equal(await adapter.fill(fields[0]!, null, null), true);
+  assert.deepEqual([...document.querySelectorAll("input")].map(input => input.value), ["Acme", "01/01/2020", "06/01/2022", ""]);
+  operation.finish();
+  await window.happyDOM.close();
+});
