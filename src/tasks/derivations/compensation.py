@@ -176,7 +176,6 @@ def restamp(unchanged: list[Unchanged]) -> None:
 
 PAY = Derivation(
     kind="extract_comp",
-    purpose=COMP_TASK.purpose,
     noun="comp",
     per_cycle_key="comp_extract_per_cycle",
     select=_select,

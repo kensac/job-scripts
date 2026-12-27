@@ -125,7 +125,6 @@ def _store_many(stores: list[Store]) -> list[str]:
 # non-admin row, for a reclassify run).
 LOCATIONS = Derivation(
     kind="classify_locations",
-    purpose=LOCATIONS_TASK.purpose,
     noun="location",
     per_cycle_key="classify_locations_per_cycle",
     select=_select,

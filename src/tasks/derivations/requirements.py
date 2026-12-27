@@ -228,7 +228,6 @@ def restamp(unchanged: list[Unchanged]) -> None:
 # than pay more for it.
 REQUIREMENTS = Derivation(
     kind="extract_requirements",
-    purpose=REQUIREMENTS_TASK.purpose,
     noun="requirements",
     per_cycle_key="requirements_extract_per_cycle",
     select=_select,
