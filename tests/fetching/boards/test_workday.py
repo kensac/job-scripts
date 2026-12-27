@@ -184,6 +184,33 @@ def test_a_workday_tenant_that_ends_short_of_a_total_past_the_window_is_partial(
         formats.fetch_listings("https://x.wd1.myworkdayjobs.com/wday/cxs/x/Ext/jobs", "X")
 
 
+def test_a_workday_tenant_under_the_window_whose_rows_move_mid_pull_is_partial(monkeypatch):
+    """A posting opened mid-pull moves every row down one, so the second page
+    starts on the first page's last row and the walk stops there. Returned as
+    the whole board, those 20 of 45 retired the other 25."""
+
+    def post(url, json, **kw):
+        offset = json["offset"]
+        start = offset - 1 if offset else 0
+        page = [
+            {"title": f"t{i}", "externalPath": f"/job/x/t{i}_JR"}
+            for i in range(start, min(start + _WORKDAY_PAGE, 45))
+        ]
+        return _Resp({"total": 45 if offset == 0 else 0, "facets": [], "jobPostings": page})
+
+    monkeypatch.setattr(client.stdlib_session, "post", post)
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://x.wd1.myworkdayjobs.com/wday/cxs/x/Ext/jobs", "X")
+    assert len(raised.value.postings) == _WORKDAY_PAGE
+
+
+def test_a_workday_tenant_under_the_window_that_ends_short_of_its_total_is_partial(monkeypatch):
+    monkeypatch.setattr(client.stdlib_session, "post", _paged(45, 44))
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://x.wd1.myworkdayjobs.com/wday/cxs/x/Ext/jobs", "X")
+    assert len(raised.value.postings) == 44
+
+
 def test_an_unreadable_workday_page_is_asked_for_once_more(monkeypatch):
     """Walmart answered a sliced search with an empty 200 (2026-11-22)."""
 

@@ -1301,8 +1301,10 @@ a time, the two widest facets whose every value is under the window, and raises
 no absence, because a posting outside the slices is not evidence of a
 closure; re-verification closes them instead. Airbus went from 2,000 to 2,883
 of about 2,940. A tenant that pages past 2,000 without wrapping (CVS, 18,841)
-is read to its stated total. The pull is complete only when it reaches that
-total without a page repeating; otherwise it is partial. Sources filter at our gate, the title pattern, and not at the
+is read to its stated total. A pull of any size is complete only when it
+reaches the first page's total without a page repeating a posting; otherwise
+it is partial, because a posting opened or closed mid-pull moves every later
+row. Sources filter at our gate, the title pattern, and not at the
 board: a listings URL carries no search. An Oracle site is named by its
 number (`CX`, `CX_<n>`), which a candidate experience URL or posting
 carries; a URL that names a site by the tenant's own name (Carnival's
