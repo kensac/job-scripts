@@ -15,7 +15,10 @@ maps labels to facts, `api/apply/options.py` selects an offered choice, and
 `api/apply/resolver.py` applies the answer bank, profile and draft ladder in
 that order, except that a fact the reader names from the form's structure is
 filled from the profile ahead of the bank. A field with no supported value
-remains blank. Keep those stages
+remains blank. The bank and a draft's question are matched by the normalized
+label (`rules.normalize`, a-z and 0-9); a label that normalizes to nothing
+is neither kept in the bank nor matched, since every such label is the same
+key. Keep those stages
 separate so a new label rule cannot change how choices are selected or how a
 saved answer takes precedence.
 
