@@ -321,6 +321,28 @@ def _import_report(boards: list[bulk_import.ResolvedBoard], *, apply: bool):
     )
 
 
+def test_a_report_row_over_a_sources_limits_is_refused_and_the_others_are_added():
+    long_label = _resolved("Labelled", GH.format("labelled")).model_copy(
+        update={"label": "x" * 501}
+    )
+    applied = _import_report(
+        [
+            _resolved("A" * 201, GH.format("long")),
+            long_label,
+            _resolved("Fine", GH.format("fine")),
+        ],
+        apply=True,
+    )
+
+    assert _outcomes(applied) == [
+        ("refused", None, "INVALID_ROW"),
+        ("refused", None, "INVALID_ROW"),
+        ("created", "greenhouse_fine", None),
+    ]
+    assert [(r.message or "").split(":")[0] for r in applied.rows] == ["company", "description", ""]
+    assert set(_sources()) == {"greenhouse_fine"}
+
+
 def test_a_name_another_board_holds_takes_the_board_after_it():
     """A second iCIMS tenant of a company a source already reads is a new
     board: it is named after its tenant, not refused."""

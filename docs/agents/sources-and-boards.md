@@ -452,7 +452,9 @@ itself, and passes each through `catalog.add`, so an imported row meets
 every check a single one does and no rule has a second copy. A row whose
 board a source already reads (as `check_one_active_per_board` compares URLs,
 an earlier row of the import included) is a duplicate of that keeper and
-writes nothing; a refused row carries its check's code. A report row is
+writes nothing; a refused row carries its check's code. A report row whose
+company, label or listings URL is over a source's limits is refused
+`INVALID_ROW`, and the other rows are added. A report row is
 named `<format>_<company in snake case>`; when another source holds that
 name for a different board (a second iCIMS tenant of one employer), or an
 earlier row of the import took it, the row is named after its board too,

@@ -13,7 +13,9 @@ reader per board). Each row ends as one of:
   keeper, is named; an existing switched-on reader is preferred over a
   switched-off one. Nothing is written for the row.
 - `refused`: `catalog.add` refused it, with that refusal's code, or the
-  resolver found no board for it (`UNRESOLVED`, with the resolver's reason).
+  resolver found no board for it (`UNRESOLVED`, with the resolver's reason),
+  or a report row holds a value no source may have (`INVALID_ROW`, such as a
+  company name over the limit).
 
 A row read from the resolver's report is named `<format>_<company>`. When
 another source already holds that name for a different board (a second
@@ -47,7 +49,7 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from api import db
 from api.problem import Problem, refusal_of
@@ -62,6 +64,7 @@ from api.sources.catalog import (
 from core.fetching.boards import formats
 
 UNRESOLVED = "UNRESOLVED"
+INVALID_ROW = "INVALID_ROW"
 
 
 class ImportRow(BaseModel):
@@ -92,10 +95,12 @@ class ResolvedBoard(BaseModel):
 
 @dataclass(frozen=True)
 class Unresolved:
-    """A report row the resolver found no board for."""
+    """A report row that gives no source to add: the resolver found no board
+    for it, or, as INVALID_ROW, a value in it is one no source may have."""
 
     name: str
     reason: str
+    code: str = UNRESOLVED
 
 
 @dataclass(frozen=True)
@@ -148,20 +153,23 @@ def from_report(board: ResolvedBoard) -> NamedRow | Unresolved:
     """The source a resolver report row asks for. The report's `name` is the
     employer the resolver was given, so it is the company and, in snake case
     after the format, the source name; its `label` is the description. A row
-    with no board is kept as Unresolved, so the import reports it."""
+    with no board, or with a value over a source's limits, is kept as
+    Unresolved, so the import reports it and adds the others."""
     if board.status == "unresolved" or not board.new_url:
         return Unresolved(board.name, board.reason or "the resolver found no board")
     name = source_name(formats.kind(board.new_url), board.name, board.slug)
     tag = _board_tag(board.new_url, board.slug)
-    return NamedRow(
-        ImportRow(
+    try:
+        row = ImportRow(
             name=name,
             listings_url=board.new_url,
             company=board.name,
             description=board.label,
-        ),
-        _alternate_name(name, tag) if tag else None,
-    )
+        )
+    except ValidationError as exc:
+        reason = "; ".join(f"{error['loc'][0]}: {error['msg']}" for error in exc.errors())
+        return Unresolved(board.name, reason, INVALID_ROW)
+    return NamedRow(row, _alternate_name(name, tag) if tag else None)
 
 
 class ImportedRow(BaseModel):
@@ -306,7 +314,7 @@ def import_sources(
         for entry in named:
             if isinstance(entry, Unresolved):
                 results.append(
-                    _refused(entry.name, None, Problem(code=UNRESOLVED, message=entry.reason))
+                    _refused(entry.name, None, Problem(code=entry.code, message=entry.reason))
                 )
                 continue
             row = entry.row
