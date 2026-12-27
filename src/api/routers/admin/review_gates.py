@@ -138,6 +138,7 @@ def _report(
         if values
     }
     # A board is in scope unless a filter is named; a filter unless a board is.
+    # users is numeric[] because psycopg sends an id past bigint as numeric.
     row = db.query_one(
         f"""
         WITH screens AS (
@@ -150,14 +151,14 @@ def _report(
           JOIN managed_board_sources src ON src.managed_board_id = b.id
           WHERE %(filter)s::bigint IS NULL
             AND (%(board)s::bigint IS NULL OR b.id = %(board)s)
-            AND (cardinality(%(users)s::bigint[]) = 0 OR b.sponsor_user_id = ANY(%(users)s))
+            AND (cardinality(%(users)s::numeric[]) = 0 OR b.sponsor_user_id = ANY(%(users)s))
           UNION
           SELECT s.prompt_hash, s.recipe, us.source
           FROM screens s JOIN user_filters f ON f.prompt_hash = s.prompt_hash AND f.enabled
           JOIN user_source_set us ON us.user_id = f.user_id
           WHERE %(board)s::bigint IS NULL
             AND (%(filter)s::bigint IS NULL OR f.id = %(filter)s)
-            AND (cardinality(%(users)s::bigint[]) = 0 OR f.user_id = ANY(%(users)s))
+            AND (cardinality(%(users)s::numeric[]) = 0 OR f.user_id = ANY(%(users)s))
         ), window_jobs AS MATERIALIZED (
           SELECT j.id, COALESCE(j.title, '') AS title, j.source FROM jobs j
           WHERE j.created_at >= %(start)s AND j.created_at < %(end)s
