@@ -225,9 +225,10 @@ def read_verdict_breakdowns(
 
 def verdict_waste(params: dict, answers: str = _ANSWERS, later: str = "ai_queries") -> Waste:
     """Failed calls, and decided verdicts a later decided verdict on the same
-    url and check replaced. `later` is where the replacing verdicts are
-    looked for: every answer, or (from spend_window) the window's answers,
-    which holds every answer newer than the window's start."""
+    url and check replaced. A custom answer is keyed by its prompt too: another
+    filter's answer about the posting replaces nothing. `later` is where the
+    replacing verdicts are looked for: every answer, or (from spend_window) the
+    window's answers, which holds every answer newer than the window's start."""
     waste = db.query_one_as(
         Waste,
         f"""
@@ -242,6 +243,7 @@ def verdict_waste(params: dict, answers: str = _ANSWERS, later: str = "ai_querie
                   SELECT 1 FROM {later} later
                   WHERE later.url = s.url AND later.check_type = s.check_type
                     AND later.status IN ('passed', 'rejected') AND later.id > s.id
+                    AND (s.check_type <> 'custom' OR later.prompt_hash = s.prompt_hash)
               )
         )
         SELECT COUNT(*) FILTER (WHERE status = 'failed') AS failed_calls,
