@@ -34,6 +34,9 @@ TRACKING_PARAMS = {
     "embed",
     "viewControls",
 }
+# Matched as prefixes, whatever the case: "hsa_" drops every hsa_* key, and
+# "ref" drops "referrer" with it.
+_TRACKING_PREFIXES = tuple(p.lower() for p in TRACKING_PARAMS)
 
 
 def normalize_url(url: str) -> str:
@@ -47,12 +50,8 @@ def normalize_url(url: str) -> str:
     parsed = urlparse(url)
     query_params = parse_qs(parsed.query, keep_blank_values=True)
 
-    tracking_params_lower = {p.lower() for p in TRACKING_PARAMS}
     filtered_params = {
-        k: v
-        for k, v in query_params.items()
-        if k.lower() not in tracking_params_lower
-        and not any(k.lower().startswith(param) for param in tracking_params_lower)
+        k: v for k, v in query_params.items() if not k.lower().startswith(_TRACKING_PREFIXES)
     }
 
     new_query = urlencode(filtered_params, doseq=True) if filtered_params else ""
