@@ -93,6 +93,19 @@ def test_mail_spend_and_queries_scope_by_user(
     body = client.get("/v1/admin/spend/calls", params={"user": me}, headers=admin_headers).json()
     assert body["totals"]["calls"] == 1 and float(body["totals"]["cost_usd"]) == 1.5
     assert body["filters"] == {"user": [str(me)]} and "user" in body["filterable"]
+    # Purpose and model each match one stored value, so a comma is part of it.
+    body = client.get(
+        "/v1/admin/spend/calls",
+        params={"purpose": "filters", "model": "m,n", "batched": False, "unpriced": True},
+        headers=admin_headers,
+    ).json()
+    assert body["totals"]["calls"] == 0
+    assert body["filters"] == {
+        "purpose": ["filters"],
+        "model": ["m,n"],
+        "batched": ["false"],
+        "unpriced": ["true"],
+    }
 
     db.execute(
         "INSERT INTO user_filters (user_id, name, prompt, prompt_hash, enabled) "
