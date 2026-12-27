@@ -395,18 +395,20 @@ async def _collect_openai(
     for batch_id in batch_ids:
         try:
             batch = await client.batches.retrieve(batch_id)
+            _emit(on_event, batch)
+            if batch.status not in TERMINAL_STATES:
+                unfinished.append(batch_id)
+                continue
+            collected: dict[str, BatchResult] = {}
+            await _collect_batch(client, batch, collected, create_missing=True)
         except Exception as exc:
-            # Unreadable is unfinished: a transient provider error delays the
-            # collection of this batch rather than dropping it.
-            logger.warning(f"Batch {batch_id} status check failed: {exc}")
+            # Unreadable is unfinished, its status or its output file: a
+            # transient provider error delays the collection of this batch
+            # rather than failing the task, which would leave the batches
+            # read before it uncollected too.
+            logger.warning(f"Batch {batch_id} collection failed: {exc}")
             unfinished.append(batch_id)
             continue
-        _emit(on_event, batch)
-        if batch.status not in TERMINAL_STATES:
-            unfinished.append(batch_id)
-            continue
-        collected: dict[str, BatchResult] = {}
-        await _collect_batch(client, batch, collected, create_missing=True)
         results.extend(collected.values())
     return results, unfinished
 
