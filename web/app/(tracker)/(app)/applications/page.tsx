@@ -44,19 +44,7 @@ import { BASE_PATH } from '@/lib/base-path'
  */
 
 function errorSentence(e: unknown): string {
-  if (e instanceof TrackerApiError) {
-    switch (e.code) {
-      case 'NO_TEXT':
-        return 'that file or paste had no readable text'
-      case 'INVALID_PDF':
-        return 'that file is not a PDF we can read'
-      case 'TOO_MANY_RESUMES':
-        return e.message || 'you are at the resume limit; remove one first'
-      default:
-        return e.message
-    }
-  }
-  return 'something went wrong'
+  return e instanceof TrackerApiError ? e.message : 'something went wrong'
 }
 
 export default function ApplicationsPage() {
