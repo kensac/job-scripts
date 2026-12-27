@@ -83,9 +83,7 @@ def test_the_model_fills_what_the_rules_could_not_in_one_call(client, user_heade
         headers=user_headers,
     )
     assert res.status_code == 200, res.text
-    assert res.json()["answers"] == {"eth": "Asian/Pacific Islander", "office": "Yes"} or (
-        res.json()["answers"] == {"office": "Yes"}
-    )
+    assert res.json()["answers"] == {"eth": "Asian/Pacific Islander", "office": "Yes"}
     assert "South Asian | Asian" in seen["input"] and "Ada" in seen["input"]
 
 
