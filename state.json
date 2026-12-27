@@ -1,1083 +1,189 @@
 {
   "batches": [
     {
-      "base": "68b5d7721e6949cbfe9e2679c860c72784321b9b",
-      "branch": "merge-queue/batch-533",
+      "base": "3f0f9d6773535dcb52f5f3995a0b7dd8b4b3194b",
+      "branch": "merge-queue/batch-534",
       "commits": {
-        "2729": "fbe8ee2d2a229ccd40f10598db41329d4f62678e",
-        "2730": "a579a5ed59237b2a07d6a116677f877df63b108c",
-        "2731": "cbfe2ab9d91a5f7831b10d708ce7bd7c186a9534",
-        "2732": "e8404072df45a88b783f2780cd86fce4399fe541",
-        "2733": "bfe8391ea80eaae0d2edbe9079fafdf67073f687",
-        "2734": "1728fe6844046c3fe9802a208ae37982751fa148",
-        "2735": "ed4d3f0d208a8947188e8311da2dba78215597d0",
-        "2736": "f13b25103d606c034cc57466906f7823b7f227a6",
-        "2737": "8c408485b9a946555fa17c55f56d168f01675706",
-        "2738": "260138e1ed3bc32459caea1b7fe76738f920384d",
-        "2739": "329696c978fd75a19ac85eef04ef2a30aa7c814c",
-        "2740": "9ab2ee03928e136a5839d66c8cb81af4f34ef408",
-        "2741": "3dc952bff6492c9c5a797f6461ccab5409ed75bb",
-        "2743": "6c1e54539628c65eb474dc83e4750e916877aa62",
-        "2744": "d18067248c7c4102161aa1f08c29e7a8b58c87ec",
-        "2746": "f14adac9e542a60e7dd53d7ded60d4d9fa8535ac",
-        "2747": "5d68666e0a5c636c1f9dc0484bbe617c40b2cf4f",
-        "2748": "9bdaf557f777aa110a3e345c785347215382d2e3",
-        "2749": "b8706d00311bdf229475746a6136e09d020cb24b",
-        "2750": "0b201ac727192756fad4efc2b4af7569a3c3ac94",
-        "2751": "f2a522e54e597559a9382a8fee864b1bc8ef56db",
-        "2752": "38cd61ebaade98585d7eaad77e3b97c8f36a0a97",
-        "2753": "60a6aeedeb40b4ff3adc32cbc1c43a5d42e09541",
-        "2754": "e20fcba4afa270103570b4bdb90f9ad67309190f",
-        "2756": "68fbe060e5490f11aea30ac05a35079978fa7332",
-        "2757": "d84425b67e258f31db3c604719ceab31f920a02f",
-        "2758": "a3e512020e3ac088e2bb21deb497c122dc8c84b7",
-        "2759": "2751045bf1b2c00b98342efaa654fbc87905bcb3",
-        "2760": "389b8790f9d7ba4624fb2dc185ad5363c9a758cd",
-        "2762": "6d62326f346c879bcd5fca3c05b02bd2268a2f14",
-        "2763": "51d818c8637edf7699afbe3ac1c5be768a57acec",
-        "2764": "b3f53dc9934698e034e7730e90b7d2be58604b10",
-        "2765": "de9c44aa297232051c468b3970112564c1747719",
-        "2766": "260da07615aab0b44aec5f5967390755b28efa23",
-        "2767": "36c7d4631a6b61729ca069e95cb7862322469164",
-        "2768": "88d1328631af61829b86b9ecb6183b3dcb6cfb61",
-        "2769": "82d2bbfdb08a194bfeda53bca72ccc87d3d179e3",
-        "2770": "6f9337bca77e38240a75ee6d655a8aa36e743844",
-        "2771": "6840ba0e13314f64dc22b102d28c84ec59db2690",
-        "2772": "af3253a7ca740c8211a513bee725e840d151cb89",
-        "2775": "6c116ea089f8564d5ba6b5b1bd22bc489c861602",
-        "2778": "80e17780335eaf31ba5cb3bcca42426dd445afa8",
-        "2779": "efbf9a6ebdbf41c9da6e99048736823722a06eeb",
-        "2780": "404dae1f2e08a2787cf0bd84c0e3761c44b2683e",
-        "2781": "bc3e58e0359d4788d6a5b5910261ef800c715bb7",
-        "2782": "a58f6108fa121df1c4b5b8e1a055064053379dfb",
-        "2783": "54dbea8ee84387b96ec2864aa0d3d6b6b8237ff8",
-        "2784": "6939f983574103f6dd62fd301f48c16cb5664a49",
-        "2785": "d7ccf0d845b8b580e51663b9db93f6ed78c21eb7",
-        "2786": "a532ea8b78c1f7ad5bd3511e00bff14cbe4e1cc4",
-        "2787": "d3cbd50298d0547adbdba00375246174ebfeface",
-        "2788": "aacb5ec0da5d8af8d7219930df17c2be4eb2c34c",
-        "2789": "58b1cd7dd208093a3994c9f3af2c1611a6b995b5",
-        "2790": "b65385e3efd5c279eea61ade4e3c42eb538bb436",
-        "2791": "7dcf8838912e791c649d8e8494267a808aa3e2aa",
-        "2793": "e7df9f136dec3eb023cce5ff7452942435e9655a",
-        "2794": "1ddf56b1acd99e96f14773b7afb9c628c6ac1f34",
-        "2795": "417747821ac8427e4e83f9a99f08f14dcd77e138",
-        "2796": "264f433ae9cca2b2727ba394786c9758de57c19f",
-        "2797": "fe3f8212446dec550c3a6ee775e2fbbf5a5ca444",
-        "2798": "d7453a17fc4a51ce302ba23d21daa292b632c144",
-        "2799": "a51083407ae3bac36a7f84e8382debcbbbdf55b9",
-        "2800": "c282a50e629bc3b1035e5770e866468fa6615499",
-        "2801": "658f3e5c1451a21fa69dc95049bc24f0378ab00e",
-        "2802": "bc2230fe62b8ab52b4493faef6eb06d9954c0077",
-        "2803": "ba30c719c41c494917b41f6371782d14e9b4c9c9",
-        "2804": "f33f6815dead9d630caa2d21c3c3006a993b1d93",
-        "2805": "7e4d7713d31a2ec36b30fefe7d0e881c20982921",
-        "2806": "e5bb3e5522314b69f099db1c30c4798602f616fb",
-        "2807": "0323e22a54d0b6aacb4d5318372a01b1e6a06cee",
-        "2808": "85fa6a3c306b43880e50a074c58211757ac17e7b",
-        "2809": "b9077282d432dd3ec0b0eb8829c6ef47d03a9309",
-        "2810": "163f642bff6d8231e426b25156791c36da9b6b9d",
-        "2811": "92a14ef7a83affb0f765fc9e609c7248f2794e74",
-        "2812": "e15076aee10e0665cc83fd1747299bbb5c68adec",
-        "2813": "815f44bb5ba698c89fe4cbdc7ecfaf620368dc77",
-        "2814": "6dc06d09673c059c727512bf5110754f1a76388d",
-        "2815": "3f0f9d6773535dcb52f5f3995a0b7dd8b4b3194b"
+        "2827": "653968c3641f6500c3aaa81876ae062284f59e3c",
+        "2828": "99c2cb8c2e291c6767275272706a1ac1f2361e59",
+        "2829": "a695b3af4527f50c024d55758587b6517afcf28a",
+        "2830": "3e8be79fe7bddee316e4ce75298bef357edb89e9",
+        "2831": "cb08ff7f83e5fe6d852f0f1c2633706a67b5e4be",
+        "2832": "14becb795e34898df61dd3dea89f9c8c3931a1fe",
+        "2833": "adc74319ae1bf3a0b63c5b1d64eadc9faa772f25",
+        "2834": "3c197ef1974ad49fee965a5a06606cdd67d19063",
+        "2835": "f95e2e5f9031977cc4ec4d52938b0bff0078ec4d",
+        "2836": "abb195b5b49e1d118fbdaa4434baf0b2725634bc",
+        "2837": "937966ec3b2ed8de5ed1fd85e999c58c47075bae",
+        "2838": "74e56d9cb4461a0589e19a410aa9bc7816797586",
+        "2839": "eaa4ac86de59c5a5595c1f048048398470e51cc9",
+        "2840": "3713a4b5e9978765fd98b3a5cf781416df9cce46"
       },
-      "created_at": "2026-12-27T12:41:03+00:00",
-      "head": "3f0f9d6773535dcb52f5f3995a0b7dd8b4b3194b",
-      "id": 533,
+      "created_at": "2026-12-27T13:07:54+00:00",
+      "head": "3c197ef1974ad49fee965a5a06606cdd67d19063",
+      "id": 534,
       "prs": [
-        2729,
-        2730,
-        2731,
-        2732,
-        2733,
-        2734,
-        2735,
-        2736,
-        2737,
-        2738,
-        2739,
-        2740,
-        2741,
-        2743,
-        2744,
-        2746,
-        2747,
-        2748,
-        2749,
-        2750,
-        2751,
-        2752,
-        2753,
-        2754,
-        2756,
-        2757,
-        2758,
-        2759,
-        2760,
-        2762,
-        2763,
-        2764,
-        2765,
-        2766,
-        2767,
-        2768,
-        2769,
-        2770,
-        2771,
-        2772,
-        2775,
-        2778,
-        2779,
-        2780,
-        2781,
-        2782,
-        2783,
-        2784,
-        2785,
-        2786,
-        2787,
-        2788,
-        2789,
-        2790,
-        2791,
-        2793,
-        2794,
-        2795,
-        2796,
-        2797,
-        2798,
-        2799,
-        2800,
-        2801,
-        2802,
-        2803,
-        2804,
-        2805,
-        2806,
-        2807,
-        2808,
-        2809,
-        2810,
-        2811,
-        2812,
-        2813,
-        2814,
-        2815
+        2827,
+        2828,
+        2829,
+        2830,
+        2831,
+        2832,
+        2833,
+        2835,
+        2836,
+        2837,
+        2838,
+        2839,
+        2840,
+        2834
       ],
-      "why": "all 78 ready entries"
+      "why": "all 14 ready entries"
     }
   ],
-  "dashboard_digest": "43209fb39344745c",
-  "dashboard_times_digest": "2717c513f35ecf8b",
-  "dashboard_written_at": "2026-12-27T13:01:16+00:00",
+  "dashboard_digest": "a67f72a7435d6508",
+  "dashboard_times_digest": "bb4bb2611abcee2c",
+  "dashboard_written_at": "2026-12-27T13:07:54+00:00",
   "entries": {
-    "2729": {
-      "batch_limit": null,
-      "comment_id": 8120573737,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "9a22964b4b2dd030e16abb4524c346b9505e4b17",
-      "own_checks_superseded": true,
-      "pr": 2729,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2730": {
-      "batch_limit": null,
-      "comment_id": 8120574097,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "5bcb8aad8b7dfc31e38b687473d21fcba1cd80fc",
-      "own_checks_superseded": true,
-      "pr": 2730,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2731": {
-      "batch_limit": null,
-      "comment_id": 8120574469,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "6d55e53948e4b02b79211fd6998f3f033ed5bcd5",
-      "own_checks_superseded": true,
-      "pr": 2731,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2732": {
-      "batch_limit": null,
-      "comment_id": 8120574858,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "2e2d6fa8276e37f091dd321cddd9804be16adafb",
-      "own_checks_superseded": true,
-      "pr": 2732,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2733": {
-      "batch_limit": null,
-      "comment_id": 8120575247,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "dcee1f228638b0013b5e4f1db125c94b2f1c1371",
-      "own_checks_superseded": true,
-      "pr": 2733,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2734": {
-      "batch_limit": null,
-      "comment_id": 8120575654,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "da246896e9d57854aa94d26eb68dd64742c1f11b",
-      "own_checks_superseded": true,
-      "pr": 2734,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2735": {
-      "batch_limit": null,
-      "comment_id": 8120576062,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "2674640536b4bbe07a740f2510bd73a60be970b4",
-      "own_checks_superseded": true,
-      "pr": 2735,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2736": {
-      "batch_limit": null,
-      "comment_id": 8120576463,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "8d9ef658249950e18ce31ade4536c538261042cf",
-      "own_checks_superseded": true,
-      "pr": 2736,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2737": {
-      "batch_limit": null,
-      "comment_id": 8120576859,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "a24be1c53eb35951e0964b8a229878acb771486d",
-      "own_checks_superseded": true,
-      "pr": 2737,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2738": {
-      "batch_limit": null,
-      "comment_id": 8120577229,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "28e8914abab491a08b8b4230b4039b1f3b8878db",
-      "own_checks_superseded": true,
-      "pr": 2738,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2739": {
-      "batch_limit": null,
-      "comment_id": 8120577614,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "c270e5439d90ed93ea55a04ba71f6241df3952b1",
-      "own_checks_superseded": true,
-      "pr": 2739,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2740": {
-      "batch_limit": null,
-      "comment_id": 8120577981,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "9da3d8864d841f668377b9262ecb9bb501a6e0cb",
-      "own_checks_superseded": true,
-      "pr": 2740,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2741": {
-      "batch_limit": null,
-      "comment_id": 8120578381,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "704f5219ac448d5154f8487e2ab0e8b41c873891",
-      "own_checks_superseded": true,
-      "pr": 2741,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2743": {
-      "batch_limit": null,
-      "comment_id": 8120578793,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "64e8786afadda71963baed585eba86b4c390c451",
-      "own_checks_superseded": true,
-      "pr": 2743,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2744": {
-      "batch_limit": null,
-      "comment_id": 8120579166,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "120ad2fef5137f1f213d855cb275a7457d57c379",
-      "own_checks_superseded": true,
-      "pr": 2744,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2746": {
-      "batch_limit": null,
-      "comment_id": 8120579539,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "6fc24201c4af2bd4aa82df157bd3b848a0c17973",
-      "own_checks_superseded": true,
-      "pr": 2746,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2747": {
-      "batch_limit": null,
-      "comment_id": 8120579928,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "8445400670c7c7bfcfd62dde133df5597c45cca8",
-      "own_checks_superseded": true,
-      "pr": 2747,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2748": {
-      "batch_limit": null,
-      "comment_id": 8120580315,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "ad54670cae14bddec5c592e1bf60785b6d55b0b0",
-      "own_checks_superseded": true,
-      "pr": 2748,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2749": {
-      "batch_limit": null,
-      "comment_id": 8120580682,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "17a34e031136b472e7c7a57c400783b0f0d1b0a5",
-      "own_checks_superseded": true,
-      "pr": 2749,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2750": {
-      "batch_limit": null,
-      "comment_id": 8120581076,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "5cac13d101ec6c8d8d43f47d9f7b479a5d9b001b",
-      "own_checks_superseded": true,
-      "pr": 2750,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2751": {
-      "batch_limit": null,
-      "comment_id": 8120581504,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "e90cee1a3292697f2c3b481dd5680b638db55534",
-      "own_checks_superseded": true,
-      "pr": 2751,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2752": {
-      "batch_limit": null,
-      "comment_id": 8120581890,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "f2547cea56c5efc67fcf5165c0170a6c6a4536ae",
-      "own_checks_superseded": true,
-      "pr": 2752,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2753": {
-      "batch_limit": null,
-      "comment_id": 8120582363,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "4cca737436fefeed0f835aeea9960f66ba86926c",
-      "own_checks_superseded": true,
-      "pr": 2753,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2754": {
-      "batch_limit": null,
-      "comment_id": 8120582726,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "025688dfcc2e646bd5adaf20e09d30e4f1a0b820",
-      "own_checks_superseded": true,
-      "pr": 2754,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2756": {
-      "batch_limit": null,
-      "comment_id": 8120583095,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "ed37e4b708ff068ff7aa48aa372a21fe6607d8b0",
-      "own_checks_superseded": true,
-      "pr": 2756,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2757": {
-      "batch_limit": null,
-      "comment_id": 8120583538,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "042f19766a09ce2ef0a6140528bdd53a39955054",
-      "own_checks_superseded": true,
-      "pr": 2757,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2758": {
-      "batch_limit": null,
-      "comment_id": 8120583917,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "f916cab96e8d1115c9a75e40e66411886a63b3e5",
-      "own_checks_superseded": true,
-      "pr": 2758,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2759": {
-      "batch_limit": null,
-      "comment_id": 8120584333,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "bec517c14f2be3a01b912e9885b92d1d828950b7",
-      "own_checks_superseded": true,
-      "pr": 2759,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2760": {
-      "batch_limit": null,
-      "comment_id": 8120584677,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "24df9e484f5baafccfdd407631b23b6021c6919d",
-      "own_checks_superseded": true,
-      "pr": 2760,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2762": {
-      "batch_limit": null,
-      "comment_id": 8120585043,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "58e75de0bb6f026d7792a8f5941938033851dfb5",
-      "own_checks_superseded": true,
-      "pr": 2762,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2763": {
-      "batch_limit": null,
-      "comment_id": 8120585428,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "26d9f329e446f84bae80dac822a6c8037ce274f9",
-      "own_checks_superseded": true,
-      "pr": 2763,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2764": {
-      "batch_limit": null,
-      "comment_id": 8120585826,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "5fbc67b246c2af2626c7450497369402d994f037",
-      "own_checks_superseded": true,
-      "pr": 2764,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2765": {
-      "batch_limit": null,
-      "comment_id": 8120586246,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "73b945d401e0367ad7c78903474ff961af5c18bb",
-      "own_checks_superseded": true,
-      "pr": 2765,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2766": {
-      "batch_limit": null,
-      "comment_id": 8120586767,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "569e3feb5486b7f5fec34307b51054ace507e954",
-      "own_checks_superseded": true,
-      "pr": 2766,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2767": {
-      "batch_limit": null,
-      "comment_id": 8120587160,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "b993fc89eb9a619ab5ae8ca5ba4f5738a38b900e",
-      "own_checks_superseded": true,
-      "pr": 2767,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2768": {
-      "batch_limit": null,
-      "comment_id": 8120587518,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "1f6d84fd0fd33827106a31c2e978b419ae192969",
-      "own_checks_superseded": true,
-      "pr": 2768,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2769": {
-      "batch_limit": null,
-      "comment_id": 8120587919,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "e4ec52dcb97163fa98cbf336f24a483843522022",
-      "own_checks_superseded": true,
-      "pr": 2769,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2770": {
-      "batch_limit": null,
-      "comment_id": 8120588296,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "54c75b5669c512bfe3f0245046a0210374961f5c",
-      "own_checks_superseded": true,
-      "pr": 2770,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2771": {
-      "batch_limit": null,
-      "comment_id": 8120588677,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "ed7687a949944e1df7665b10afdaddfc1e6f8b67",
-      "own_checks_superseded": true,
-      "pr": 2771,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2772": {
-      "batch_limit": null,
-      "comment_id": 8120589072,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "71b988c2a80cc3716351f721b36fffc891ffef09",
-      "own_checks_superseded": true,
-      "pr": 2772,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2775": {
-      "batch_limit": null,
-      "comment_id": 8120589441,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "eecb27e1dad328bd9d7492e6898c5bad5bca591c",
-      "own_checks_superseded": true,
-      "pr": 2775,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2778": {
-      "batch_limit": null,
-      "comment_id": 8120589876,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "adcb5d99e265dbfd963a91c4207f611b819bf723",
-      "own_checks_superseded": true,
-      "pr": 2778,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2779": {
-      "batch_limit": null,
-      "comment_id": 8120590243,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "ef0b40101b5be1583543abc80b8bc1607b839985",
-      "own_checks_superseded": true,
-      "pr": 2779,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2780": {
-      "batch_limit": null,
-      "comment_id": 8120590623,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "2931d840b620214bc384cd9e7a0462ac44f8b488",
-      "own_checks_superseded": true,
-      "pr": 2780,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2781": {
-      "batch_limit": null,
-      "comment_id": 8120591002,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "791f9cdfa49127d23d83aaceac719cbb1d609274",
-      "own_checks_superseded": true,
-      "pr": 2781,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2782": {
-      "batch_limit": null,
-      "comment_id": 8120591362,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "a54134a016dfec700f6a732532f4709acf5d656f",
-      "own_checks_superseded": true,
-      "pr": 2782,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2783": {
-      "batch_limit": null,
-      "comment_id": 8120591754,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "1fb4a25b1b55c009b2b9d4c956c2c2aa5e5456f2",
-      "own_checks_superseded": true,
-      "pr": 2783,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2784": {
-      "batch_limit": null,
-      "comment_id": 8120592127,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "72488378d942fdeefdca221346e2be6334428979",
-      "own_checks_superseded": true,
-      "pr": 2784,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2785": {
-      "batch_limit": null,
-      "comment_id": 8120592514,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "f2f0aed7eaf555364ca639a6ba600f4dcad128e4",
-      "own_checks_superseded": true,
-      "pr": 2785,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2786": {
-      "batch_limit": null,
-      "comment_id": 8120592887,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "6f7d63f7f531d229afaa29115c3f3d021e5fc31a",
-      "own_checks_superseded": true,
-      "pr": 2786,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2787": {
-      "batch_limit": null,
-      "comment_id": 8120593270,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "fa7fb532a5c676e0a977c89fe3dc13c4d69e284e",
-      "own_checks_superseded": true,
-      "pr": 2787,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2788": {
-      "batch_limit": null,
-      "comment_id": 8120593658,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "61e7a7c300c81ce2819c3adfdef29bc9baccf9df",
-      "own_checks_superseded": true,
-      "pr": 2788,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2789": {
-      "batch_limit": null,
-      "comment_id": 8120594038,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "54eab7d4b2bff29c31a76afab81643c4fce8f35b",
-      "own_checks_superseded": true,
-      "pr": 2789,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2790": {
-      "batch_limit": null,
-      "comment_id": 8120594445,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "ecc6d9e6226aa56d6466467eb026b15db9be0497",
-      "own_checks_superseded": true,
-      "pr": 2790,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2791": {
-      "batch_limit": null,
-      "comment_id": 8120594883,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "2738e34aa1cdbcc53b6c3f73b8c0db63cb99ec2f",
-      "own_checks_superseded": true,
-      "pr": 2791,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2793": {
-      "batch_limit": null,
-      "comment_id": 8120595300,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "678fb80e7de5876858af574afa712e54d51488ad",
-      "own_checks_superseded": true,
-      "pr": 2793,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2794": {
-      "batch_limit": null,
-      "comment_id": 8120595735,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "3d1ab78edb7654a247b6e411ae925f80044ad759",
-      "own_checks_superseded": true,
-      "pr": 2794,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2795": {
-      "batch_limit": null,
-      "comment_id": 8120596160,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "f25079ae8cdc4b7fadbfff9cb898c7e3972ff81b",
-      "own_checks_superseded": true,
-      "pr": 2795,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2796": {
-      "batch_limit": null,
-      "comment_id": 8120596584,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "1cf658584845d84099c27536a4b4aa363c8ba2c7",
-      "own_checks_superseded": true,
-      "pr": 2796,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2797": {
-      "batch_limit": null,
-      "comment_id": 8120596957,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "9c61298f95b00fcfead85e6e38e32413e6c8f1be",
-      "own_checks_superseded": true,
-      "pr": 2797,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2798": {
-      "batch_limit": null,
-      "comment_id": 8120597363,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "81e088e862ac9697dd70cd3e78d7ac9733477a7c",
-      "own_checks_superseded": true,
-      "pr": 2798,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2799": {
-      "batch_limit": null,
-      "comment_id": 8120597759,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "0d5aba02346d37c77b59ce3ae499305c8b3dbf04",
-      "own_checks_superseded": true,
-      "pr": 2799,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2800": {
-      "batch_limit": null,
-      "comment_id": 8120598152,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "61ed04448eebbacbe57e64d019e478b1e80cf38b",
-      "own_checks_superseded": true,
-      "pr": 2800,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2801": {
-      "batch_limit": null,
-      "comment_id": 8120598510,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "6c7f725ee20e76e8d360f2bde58a252bdd334372",
-      "own_checks_superseded": true,
-      "pr": 2801,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2802": {
-      "batch_limit": null,
-      "comment_id": 8120598893,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "a76eaa27e7a4b02190061a6a3128d54ff68ef281",
-      "own_checks_superseded": true,
-      "pr": 2802,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2803": {
-      "batch_limit": null,
-      "comment_id": 8120599295,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "54a32e196c6ee803e087af5f6aa9c4b7b4496958",
-      "own_checks_superseded": true,
-      "pr": 2803,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2804": {
-      "batch_limit": null,
-      "comment_id": 8120599700,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "478fe33ad90a20be86fa6f2e3f95e711b6e0e441",
-      "own_checks_superseded": true,
-      "pr": 2804,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2805": {
-      "batch_limit": null,
-      "comment_id": 8120600106,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "f6935cc0b9e8d83ce6867ff0cc18eaa99bcfc1d3",
-      "own_checks_superseded": true,
-      "pr": 2805,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2806": {
-      "batch_limit": null,
-      "comment_id": 8120600533,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "59cfce28f9c465f7b62ffe3d90c5ed2f5e430cb6",
-      "own_checks_superseded": true,
-      "pr": 2806,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2807": {
-      "batch_limit": null,
-      "comment_id": 8120600918,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "a8ca1caf5449962375ca46bb4a3266b5db65ee42",
-      "own_checks_superseded": true,
-      "pr": 2807,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2808": {
-      "batch_limit": null,
-      "comment_id": 8120601293,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "6436f92468fc425aa5099fb394d7732ab53dea59",
-      "own_checks_superseded": true,
-      "pr": 2808,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2809": {
-      "batch_limit": null,
-      "comment_id": 8120601679,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "377ef057a4f32b00a8d18dc76aad66bd4f07e9c3",
-      "own_checks_superseded": true,
-      "pr": 2809,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2810": {
-      "batch_limit": null,
-      "comment_id": 8120602032,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "0c3854fd2d684a4a96a05f06fed723775a647e97",
-      "own_checks_superseded": true,
-      "pr": 2810,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2811": {
-      "batch_limit": null,
-      "comment_id": 8120602410,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "ff9855334f30129cf7885998d4d83d1f8510b16a",
-      "own_checks_superseded": true,
-      "pr": 2811,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2812": {
-      "batch_limit": null,
-      "comment_id": 8120602796,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "197b978a594512233304dd806c8e3c9e017fb5d9",
-      "own_checks_superseded": true,
-      "pr": 2812,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2813": {
-      "batch_limit": null,
-      "comment_id": 8120603149,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "e7f1f2f6987278a1d527891ed28468f14069f223",
-      "own_checks_superseded": true,
-      "pr": 2813,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2814": {
-      "batch_limit": null,
-      "comment_id": 8120603551,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "f89d5ab039875159ebdeb44da0d759477dbcd8e2",
-      "own_checks_superseded": true,
-      "pr": 2814,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
-    "2815": {
-      "batch_limit": null,
-      "comment_id": 8120603935,
-      "enqueued_at": "2026-12-27T12:41:03+00:00",
-      "head": "6fb82c99109b0b2fba30db5ace1e54133855cf64",
-      "own_checks_superseded": true,
-      "pr": 2815,
-      "priority": 0,
-      "status_digest": "b43ea75d63ffe770"
-    },
     "2827": {
       "batch_limit": null,
       "comment_id": 8120727627,
       "enqueued_at": "2026-12-27T12:49:07+00:00",
       "head": "dc4630f683fbb4b5010a4d7bd899d5fe5f8c48d3",
+      "own_checks_superseded": true,
       "pr": 2827,
       "priority": 0,
-      "status_digest": "d7f2bb81e8c993e4"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2828": {
       "batch_limit": null,
       "comment_id": 8120727966,
       "enqueued_at": "2026-12-27T12:49:07+00:00",
       "head": "2a64192269295f554d06c70a86b4a3eeb4652499",
+      "own_checks_superseded": true,
       "pr": 2828,
       "priority": 0,
-      "status_digest": "2ac9ef87d12e9c66"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2829": {
       "batch_limit": null,
       "comment_id": 8120824765,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "ff42a6349173030a4bed4ebdc54e671328610187",
+      "own_checks_superseded": true,
       "pr": 2829,
       "priority": 0,
-      "status_digest": "d2dbf5f5314d23d0"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2830": {
       "batch_limit": null,
       "comment_id": 8120825063,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "f16ba8c3bdcc364653a2cf79cfd7d5a65596f8b0",
+      "own_checks_superseded": true,
       "pr": 2830,
       "priority": 0,
-      "status_digest": "dbbd78bd9df7e562"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2831": {
       "batch_limit": null,
       "comment_id": 8120825382,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "4046d8c30c8d75066826d34ce42e8408c911c93d",
+      "own_checks_superseded": true,
       "pr": 2831,
       "priority": 0,
-      "status_digest": "838c816f720efa77"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2832": {
       "batch_limit": null,
       "comment_id": 8120825691,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "df7d0b0465ad90b1ad5ad8c0507c33b7fa5c8b8c",
+      "own_checks_superseded": true,
       "pr": 2832,
       "priority": 0,
-      "status_digest": "0943fb1b33f39420"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2833": {
       "batch_limit": null,
       "comment_id": 8120826056,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "2b0b2817e3ab5f4bebaccac4501ced21f3dacefb",
+      "own_checks_superseded": true,
       "pr": 2833,
       "priority": 0,
-      "status_digest": "b2cc6d012cf94f97"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2834": {
       "batch_limit": null,
       "comment_id": 8120957211,
       "enqueued_at": "2026-12-27T13:01:16+00:00",
       "head": "54b207aa63dcf3be2ad7106981a3a63ff4ebfdf7",
+      "own_checks_superseded": true,
       "pr": 2834,
       "priority": 0,
-      "status_digest": "1a1d607bede3e0e6"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2835": {
       "batch_limit": null,
       "comment_id": 8120826385,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "abc73a90f6648c70a67e5befde94e516da3b1dbf",
+      "own_checks_superseded": true,
       "pr": 2835,
       "priority": 0,
-      "status_digest": "d333e767418e30b3"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2836": {
       "batch_limit": null,
       "comment_id": 8120826696,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "dac44b03dc961f9785d0f8bb488b5d9bbcf24f15",
+      "own_checks_superseded": true,
       "pr": 2836,
       "priority": 0,
-      "status_digest": "3dd79467a56004b3"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2837": {
       "batch_limit": null,
       "comment_id": 8120827069,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "3e885668852e3c01d2d008adcb75f12654bc8552",
+      "own_checks_superseded": true,
       "pr": 2837,
       "priority": 0,
-      "status_digest": "989d9d87c151ff00"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2838": {
       "batch_limit": null,
       "comment_id": 8120827440,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "fc45b5ad2e689ba1e6be02205e77b295d73105aa",
+      "own_checks_superseded": true,
       "pr": 2838,
       "priority": 0,
-      "status_digest": "b0cb178c740e353b"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2839": {
       "batch_limit": null,
       "comment_id": 8120827787,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "986a5ba2be5744b10bbdd5c600e03cd8d5d62a33",
+      "own_checks_superseded": true,
       "pr": 2839,
       "priority": 0,
-      "status_digest": "ad84956989aaba20"
+      "status_digest": "b856d5d64d53f7b7"
     },
     "2840": {
       "batch_limit": null,
       "comment_id": 8120828136,
       "enqueued_at": "2026-12-27T12:55:52+00:00",
       "head": "211099c6d7c70b07a09a99d4963d47c5d92d754c",
+      "own_checks_superseded": true,
       "pr": 2840,
       "priority": 0,
-      "status_digest": "ca9e1eff37f8ab50"
+      "status_digest": "b856d5d64d53f7b7"
     }
   },
   "history": [
@@ -4220,321 +3326,867 @@
       "queued_at": "2026-12-27T11:13:17+00:00",
       "tested_since": "2026-12-27T11:13:17+00:00",
       "title": "Update dependency posthog-js to v1.467.13"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2729,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Remove the scheduled path from task admission, which nothing calls"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2730,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Gmail sync moves past a message deleted after it was listed"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2731,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Extension: send a page report whose url or note exceeds the API's bounds"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2732,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Gmail sync attempts every mailbox before failing"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2733,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Answer a weakened ETag with a 304 on the public job lists"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2734,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Let the API date an application marked applied from the drawer"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2735,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Report a Workday pull under the window partial when its rows move or it ends short"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2736,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Apply every live task event to the queue, against every filter it sends"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2737,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Stop the browser fetch asking the board resolver a second time"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2738,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Keep the usage of a chat reply the SDK refuses to parse"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2739,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Put three constants' source comments back beside them"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2740,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Search checked postings without regard to case"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2741,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Count scheduler buckets from the epoch so a width past an hour is honoured"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2743,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Pin a custom model endpoint to its IPv4 address when it has one"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2744,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Block a remote srcset candidate wherever it sits in the list"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2746,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Let the seeded-sample test fail when the seed is ignored"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2747,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Extension: a Lever or Greenhouse choice already ticked is the answer taken"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2748,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Hold the Oracle and SmartRecruiters offset walks to distinct postings"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2749,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Build the managed-board batch shape from the shared filter shape"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2750,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Stop calling a whole mail body truncated in the reader"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2751,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Digest announces a posting that joined the board while the mail was sent"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2752,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Keep the For you and Unmatched mail counts right after a row leaves the list"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2753,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Read a public board's metadata from the index the page already loads"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2754,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Refuse a second answer to a posting report instead of overwriting the first"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2756,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Reject an uploaded link that is not a web address instead of dropping it"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2757,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Use the client fixture in the mail object authorisation tests"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2758,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Remove six health loggers nothing logs through"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2759,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Payload move reads the fleet's own liveness window"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2760,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Keep the whole error of a task requeued after a transient failure"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2762,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Batch shared-key application drafts whatever the person's interactive model"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2763,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Do not bank or match an application label that normalizes to nothing"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2764,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Hold a re-check that names no model to the models its caller may run"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2765,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Keep the page a person was headed to when sign-up sends them back to sign in"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2766,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Refuse a company list cursor whose position is not the sort's type"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2767,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Drop the unread used count from the setup extension check"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2768,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Read the AcquireTM and Career Portal dates with the shared month-first parser"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2769,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Read company profile samples through the shared page-text lateral"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2770,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Keep a board's employment terms when the drawer saves another criterion"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2771,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Name the empty scrape outcome without a branch that cannot be taken"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2772,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Per-job board reliability takes its sample floor from the shared rate floor"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2775,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Read a JSON-LD posting in one place for iCIMS and Recruiterflow"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2778,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Place a location string that holds a slash"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2779,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Say a prepaid credit past its expiry expired, not that it expires in -3 days"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2780,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Ask once whether a reverify result is stale"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2781,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "List a bundle once on the admin source ledger when it names a source twice"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2782,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Read a manual draft in flight through task_admission.in_flight"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2783,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Spell the keepalive probe interval and count once"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2784,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Match tracking query keys once, as the prefixes they are"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2785,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Spell an answer's share of its call once for the rollup and the window readers"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2786,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Skip the board count when the first page is empty"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2787,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Require the model's option for a hinted field in the suggestion test"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2788,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Keep every posting when checks share a time across the read window"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2789,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "List a worker's or host's failures newest first across model calls and fetches"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2790,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Require the limit on three list reads whose defaults no caller uses"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2791,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Correct agent docs that name code which no longer exists"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2793,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Name a new resume PDF from its own file after a row upload was cancelled"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2794,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Drop the report link when resolving a report takes it off the tab"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2795,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Unlist a posting an authoritative pull leaves out after the source said not_listed"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2796,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Remove a routing rejection no model can reach"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2797,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Remove the purpose field no derivation reader uses"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2798,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Delete ten web exports nothing reads"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2799,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Read a task's model decisions once per task view"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2800,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Delete the admin catalog route's requests read and source writes, which nothing calls"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2801,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Mark an upload failed whenever its extraction task raises"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2802,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Move a pull's progress bars on every live event, not the latest per render"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2803,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Replace a For you ranking whose pool has emptied"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2804,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Put the provider params comment back above the function it explains"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2805,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Build both verification prompts from one copy of the axes"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2806,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Extension: one long saved answer no longer fails the whole page's AI answers"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2807,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Remove three resume error codes the API stopped sending"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2808,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Draw the user spend bars on the scale their gridlines are labelled with"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2809,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Never show an earlier message's detail under the one now open in admin mail"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2810,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Leave an OpenAI batch whose output cannot be read unfinished, as the other vendors do"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2811,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Extension: a form value over 20,000 characters no longer blocks recording the submission"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2812,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Extension: name the max-age ceiling the policy and table validators share"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2813,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Extension: fill a Lever employment card's end date under an End label"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2814,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Drop the cache-write multiplier no OpenAI rate passes"
+    },
+    {
+      "at": "2026-12-27T13:07:54+00:00",
+      "author": "kensac",
+      "batch": 533,
+      "batch_size": 78,
+      "kind": "landed",
+      "pr": 2815,
+      "queued_at": "2026-12-27T12:41:03+00:00",
+      "tested_since": "2026-12-27T12:41:03+00:00",
+      "title": "Extension: a long opener url no longer fails the fill"
     }
   ],
   "landed": [
-    {
-      "head": "9d69f243827e0d4e3f43c4208991bddb9e431ae3",
-      "pr": 2525
-    },
-    {
-      "head": "504e17832ef0dc9317f393d1f6b22b1c6ae0a13b",
-      "pr": 2529
-    },
-    {
-      "head": "a83a8bf47b5b8da6f54a38a24617c7098a249f81",
-      "pr": 2531
-    },
-    {
-      "head": "f0efde7c315c1b310c211f9ed0b0842a39358637",
-      "pr": 2533
-    },
-    {
-      "head": "17e426a5b227ef0773aa568d3827d05c02b4887e",
-      "pr": 2534
-    },
-    {
-      "head": "4cbb7185d297a123955cac39eab45baa936f1855",
-      "pr": 2538
-    },
-    {
-      "head": "d7018e2c478b62fb8bffd919d3b920a5ffdb6fa9",
-      "pr": 2540
-    },
-    {
-      "head": "9eb8ba8ba9662dde3928c677742efcba15773c70",
-      "pr": 2542
-    },
-    {
-      "head": "1c8287476de92fb78d08b3b88d5e38ef0c186e8a",
-      "pr": 2544
-    },
-    {
-      "head": "37ae2b3fde588be19248e5bb841741813365a3b9",
-      "pr": 2463
-    },
-    {
-      "head": "34b1d54fe15d74610b198a6123b4a740e56c1e02",
-      "pr": 2547
-    },
-    {
-      "head": "1c9dcde8df224f45ebed6ca190159e637af26a4d",
-      "pr": 2549
-    },
-    {
-      "head": "0500b35fdebac9844e33995a11a93af14cd9075e",
-      "pr": 2551
-    },
-    {
-      "head": "720de5faf17878f44353e7b6083578fcac924507",
-      "pr": 2554
-    },
-    {
-      "head": "b3226e37c9b8cd74f5226042ab1b8118eb365f45",
-      "pr": 2557
-    },
-    {
-      "head": "b1f05af33cab24708f88e6b6c74e6f70e7dc4f18",
-      "pr": 2559
-    },
-    {
-      "head": "24ee2db5df0a706207160d0c93c90ae4beb01eed",
-      "pr": 2561
-    },
-    {
-      "head": "c6d7a6f666221b2778df262256a41587802f8db6",
-      "pr": 2563
-    },
-    {
-      "head": "0a6b9885ed8319c2720668ac9ba57a51acacf608",
-      "pr": 2565
-    },
-    {
-      "head": "dc5b14b8cff0f831f5897dee38a586e3dd88d1f0",
-      "pr": 2567
-    },
-    {
-      "head": "b513615f2f25a97daec6d5790a69e0a5268594ae",
-      "pr": 2569
-    },
-    {
-      "head": "928341c32f84aeb91ac965da5e0bf655bfa9f8f7",
-      "pr": 2571
-    },
-    {
-      "head": "6736106317eefdfee5493cb3b1aa7ae4911648e3",
-      "pr": 2573
-    },
-    {
-      "head": "8327ce8a5ab42cd3e535b9855fb77b673698d9ef",
-      "pr": 2575
-    },
-    {
-      "head": "395f52e6e0ef92b06dd21645aece71b86cb6268d",
-      "pr": 2577
-    },
-    {
-      "head": "ae9cbeadbf6f92c77d25916ecd50b8c882e80797",
-      "pr": 2579
-    },
-    {
-      "head": "51a5e6b9a54a6134f283837019bad60de6ebde16",
-      "pr": 2581
-    },
-    {
-      "head": "e6776807cd22162c83f8e73c0fa44fa20d999d0e",
-      "pr": 2583
-    },
-    {
-      "head": "4287925008ee98c87b05fde9a099357b3d649f83",
-      "pr": 2555
-    },
-    {
-      "head": "82cb9906077bbfd392e62c64cc7e0566e8d69af1",
-      "pr": 2586
-    },
-    {
-      "head": "a8f0301428c3d4961facb02c1a73d435aac23577",
-      "pr": 2588
-    },
-    {
-      "head": "2982a69fc2328de91cc949d3b6d1f06477f8c086",
-      "pr": 2590
-    },
-    {
-      "head": "09bd54b8628a5a2fbf22597d2d2a2cd7510a6544",
-      "pr": 2592
-    },
-    {
-      "head": "0fadb408aa7c043d6eae7ea1b4605a8b824edbf2",
-      "pr": 2594
-    },
-    {
-      "head": "a7c991c02e94cd4e394575e9d1504859dfee626c",
-      "pr": 2596
-    },
-    {
-      "head": "da65eb099b509142bf246acb4f7bd57569ebb93d",
-      "pr": 2599
-    },
-    {
-      "head": "da04e6e0ff402592f1f1e0035f277ca1e11e31a5",
-      "pr": 2601
-    },
-    {
-      "head": "393fc7baa62d1f794e3b48f6b6d86a5297f333d1",
-      "pr": 2603
-    },
-    {
-      "head": "7b733842d1d380e7c958c2cd3add4e7668281f3e",
-      "pr": 2605
-    },
-    {
-      "head": "a6c79cb932170c5ea6391d3a30b066d7784a00f4",
-      "pr": 2607
-    },
-    {
-      "head": "423236692f32e81bfed33a9f1656be0de0acc050",
-      "pr": 2609
-    },
-    {
-      "head": "47d8670149d967f3290fef34188cbfc6105c6fb6",
-      "pr": 2611
-    },
-    {
-      "head": "dacd95f282718c4b920b913846e5b6babf1ee355",
-      "pr": 2613
-    },
-    {
-      "head": "6a88ea3d4479f85878233c8f2ad3acf673e71af8",
-      "pr": 2615
-    },
-    {
-      "head": "3b0e2421ff5bc5ec05eef8dcdcd144b0638f9ddd",
-      "pr": 2617
-    },
-    {
-      "head": "5033021c098e9a6e187642e505a44a84f180ac79",
-      "pr": 2619
-    },
-    {
-      "head": "f07ef70181f123fb9975546c753df87984647880",
-      "pr": 2621
-    },
-    {
-      "head": "2e9d433c957f529f8dbb6285e8b35525cad9394a",
-      "pr": 2623
-    },
-    {
-      "head": "1b64a45b8ef2eafbb5e47caf968d378b4c711438",
-      "pr": 2625
-    },
-    {
-      "head": "859f231397db83ec16e68045fa27ed958c6828a9",
-      "pr": 2626
-    },
-    {
-      "head": "a9975f061210652cf54dcb41618b42e1d765e70b",
-      "pr": 2628
-    },
-    {
-      "head": "48e7a597ffa51be5b0b846a82ef2e01eb1af1ebd",
-      "pr": 2631
-    },
-    {
-      "head": "5d1830180c7c745cfe61ff038d1288a8f57ef5c4",
-      "pr": 2633
-    },
-    {
-      "head": "baa400d279a7ddcea68a8b4e732ddfbb1079f8ca",
-      "pr": 2635
-    },
-    {
-      "head": "53b6673558a30a9c4fd958416a92e38c85ea420e",
-      "pr": 2637
-    },
-    {
-      "head": "0b54259688074030a4cc697eb3282090dc23f9c0",
-      "pr": 2639
-    },
-    {
-      "head": "2a1e6587b525406bb400e07c280785b4a260b34c",
-      "pr": 2641
-    },
-    {
-      "head": "efedd6ddbfa67bec83d20371acbb5e6899a0de93",
-      "pr": 2643
-    },
-    {
-      "head": "ee89efa01183aa3294de43754853deed8f58af4d",
-      "pr": 2645
-    },
-    {
-      "head": "b2efa7a85e52b062ded19233a92e2e1b45676f8d",
-      "pr": 2647
-    },
-    {
-      "head": "74f3b92117902a733414e39b3b2d90657fdeebdb",
-      "pr": 2649
-    },
-    {
-      "head": "62d0db5b628c52be0538681b17a0e838a1875f49",
-      "pr": 2651
-    },
-    {
-      "head": "f3b1e2796f47322e9b12061d8d2a62c0f50a1f49",
-      "pr": 2653
-    },
-    {
-      "head": "6a68cfa9e138e9c023b7da22f4f751c5e38f3a0e",
-      "pr": 2655
-    },
-    {
-      "head": "d2d5eae1b781d7cd51893cb428664303947a5b7f",
-      "pr": 2657
-    },
-    {
-      "head": "9ab395dae03e5b819fc8e6e120998073024b5319",
-      "pr": 2659
-    },
-    {
-      "head": "232baee7d1f4275adb06d97d5be4e08c878d04c4",
-      "pr": 2661
-    },
-    {
-      "head": "d468cfdcaf1f7bec67e12a966d45b341224495ba",
-      "pr": 2663
-    },
-    {
-      "head": "4d483c739c8492f9eec95120df66bc83ce055c62",
-      "pr": 2665
-    },
-    {
-      "head": "f3b2e24f002bd86be69519ab2485074761aa53ea",
-      "pr": 2667
-    },
-    {
-      "head": "9b890063a41c734295ec629f39ce69ac087ec35d",
-      "pr": 2669
-    },
-    {
-      "head": "1252b35229b292aa39ee37c51c5e0fd4bf5ac482",
-      "pr": 2671
-    },
-    {
-      "head": "39fe031a369e203077b978afea6c1186796d1eeb",
-      "pr": 2673
-    },
-    {
-      "head": "0614206ea80f9bc6bda122d2c69514cb58e3160a",
-      "pr": 2675
-    },
-    {
-      "head": "95ccebfc4e7ed70677d621c0f2273a6797762c78",
-      "pr": 2677
-    },
-    {
-      "head": "303a35d4af8ecbc0a43fa9bfbb057cbd147916f8",
-      "pr": 2679
-    },
-    {
-      "head": "076d0c53305c893d1359dfeaa66234bcd98148f7",
-      "pr": 2681
-    },
-    {
-      "head": "fd2503fecf685b8d80d06c877a77770167f64167",
-      "pr": 2683
-    },
     {
       "head": "06f976d4a58429a9f642efa1c827328639d696c3",
       "pr": 2685
@@ -4622,8 +4274,320 @@
     {
       "head": "248ab52caebfda5dde6e0e2b7639ab73f7ee79f6",
       "pr": 2727
+    },
+    {
+      "head": "9a22964b4b2dd030e16abb4524c346b9505e4b17",
+      "pr": 2729
+    },
+    {
+      "head": "5bcb8aad8b7dfc31e38b687473d21fcba1cd80fc",
+      "pr": 2730
+    },
+    {
+      "head": "6d55e53948e4b02b79211fd6998f3f033ed5bcd5",
+      "pr": 2731
+    },
+    {
+      "head": "2e2d6fa8276e37f091dd321cddd9804be16adafb",
+      "pr": 2732
+    },
+    {
+      "head": "dcee1f228638b0013b5e4f1db125c94b2f1c1371",
+      "pr": 2733
+    },
+    {
+      "head": "da246896e9d57854aa94d26eb68dd64742c1f11b",
+      "pr": 2734
+    },
+    {
+      "head": "2674640536b4bbe07a740f2510bd73a60be970b4",
+      "pr": 2735
+    },
+    {
+      "head": "8d9ef658249950e18ce31ade4536c538261042cf",
+      "pr": 2736
+    },
+    {
+      "head": "a24be1c53eb35951e0964b8a229878acb771486d",
+      "pr": 2737
+    },
+    {
+      "head": "28e8914abab491a08b8b4230b4039b1f3b8878db",
+      "pr": 2738
+    },
+    {
+      "head": "c270e5439d90ed93ea55a04ba71f6241df3952b1",
+      "pr": 2739
+    },
+    {
+      "head": "9da3d8864d841f668377b9262ecb9bb501a6e0cb",
+      "pr": 2740
+    },
+    {
+      "head": "704f5219ac448d5154f8487e2ab0e8b41c873891",
+      "pr": 2741
+    },
+    {
+      "head": "64e8786afadda71963baed585eba86b4c390c451",
+      "pr": 2743
+    },
+    {
+      "head": "120ad2fef5137f1f213d855cb275a7457d57c379",
+      "pr": 2744
+    },
+    {
+      "head": "6fc24201c4af2bd4aa82df157bd3b848a0c17973",
+      "pr": 2746
+    },
+    {
+      "head": "8445400670c7c7bfcfd62dde133df5597c45cca8",
+      "pr": 2747
+    },
+    {
+      "head": "ad54670cae14bddec5c592e1bf60785b6d55b0b0",
+      "pr": 2748
+    },
+    {
+      "head": "17a34e031136b472e7c7a57c400783b0f0d1b0a5",
+      "pr": 2749
+    },
+    {
+      "head": "5cac13d101ec6c8d8d43f47d9f7b479a5d9b001b",
+      "pr": 2750
+    },
+    {
+      "head": "e90cee1a3292697f2c3b481dd5680b638db55534",
+      "pr": 2751
+    },
+    {
+      "head": "f2547cea56c5efc67fcf5165c0170a6c6a4536ae",
+      "pr": 2752
+    },
+    {
+      "head": "4cca737436fefeed0f835aeea9960f66ba86926c",
+      "pr": 2753
+    },
+    {
+      "head": "025688dfcc2e646bd5adaf20e09d30e4f1a0b820",
+      "pr": 2754
+    },
+    {
+      "head": "ed37e4b708ff068ff7aa48aa372a21fe6607d8b0",
+      "pr": 2756
+    },
+    {
+      "head": "042f19766a09ce2ef0a6140528bdd53a39955054",
+      "pr": 2757
+    },
+    {
+      "head": "f916cab96e8d1115c9a75e40e66411886a63b3e5",
+      "pr": 2758
+    },
+    {
+      "head": "bec517c14f2be3a01b912e9885b92d1d828950b7",
+      "pr": 2759
+    },
+    {
+      "head": "24df9e484f5baafccfdd407631b23b6021c6919d",
+      "pr": 2760
+    },
+    {
+      "head": "58e75de0bb6f026d7792a8f5941938033851dfb5",
+      "pr": 2762
+    },
+    {
+      "head": "26d9f329e446f84bae80dac822a6c8037ce274f9",
+      "pr": 2763
+    },
+    {
+      "head": "5fbc67b246c2af2626c7450497369402d994f037",
+      "pr": 2764
+    },
+    {
+      "head": "73b945d401e0367ad7c78903474ff961af5c18bb",
+      "pr": 2765
+    },
+    {
+      "head": "569e3feb5486b7f5fec34307b51054ace507e954",
+      "pr": 2766
+    },
+    {
+      "head": "b993fc89eb9a619ab5ae8ca5ba4f5738a38b900e",
+      "pr": 2767
+    },
+    {
+      "head": "1f6d84fd0fd33827106a31c2e978b419ae192969",
+      "pr": 2768
+    },
+    {
+      "head": "e4ec52dcb97163fa98cbf336f24a483843522022",
+      "pr": 2769
+    },
+    {
+      "head": "54c75b5669c512bfe3f0245046a0210374961f5c",
+      "pr": 2770
+    },
+    {
+      "head": "ed7687a949944e1df7665b10afdaddfc1e6f8b67",
+      "pr": 2771
+    },
+    {
+      "head": "71b988c2a80cc3716351f721b36fffc891ffef09",
+      "pr": 2772
+    },
+    {
+      "head": "eecb27e1dad328bd9d7492e6898c5bad5bca591c",
+      "pr": 2775
+    },
+    {
+      "head": "adcb5d99e265dbfd963a91c4207f611b819bf723",
+      "pr": 2778
+    },
+    {
+      "head": "ef0b40101b5be1583543abc80b8bc1607b839985",
+      "pr": 2779
+    },
+    {
+      "head": "2931d840b620214bc384cd9e7a0462ac44f8b488",
+      "pr": 2780
+    },
+    {
+      "head": "791f9cdfa49127d23d83aaceac719cbb1d609274",
+      "pr": 2781
+    },
+    {
+      "head": "a54134a016dfec700f6a732532f4709acf5d656f",
+      "pr": 2782
+    },
+    {
+      "head": "1fb4a25b1b55c009b2b9d4c956c2c2aa5e5456f2",
+      "pr": 2783
+    },
+    {
+      "head": "72488378d942fdeefdca221346e2be6334428979",
+      "pr": 2784
+    },
+    {
+      "head": "f2f0aed7eaf555364ca639a6ba600f4dcad128e4",
+      "pr": 2785
+    },
+    {
+      "head": "6f7d63f7f531d229afaa29115c3f3d021e5fc31a",
+      "pr": 2786
+    },
+    {
+      "head": "fa7fb532a5c676e0a977c89fe3dc13c4d69e284e",
+      "pr": 2787
+    },
+    {
+      "head": "61e7a7c300c81ce2819c3adfdef29bc9baccf9df",
+      "pr": 2788
+    },
+    {
+      "head": "54eab7d4b2bff29c31a76afab81643c4fce8f35b",
+      "pr": 2789
+    },
+    {
+      "head": "ecc6d9e6226aa56d6466467eb026b15db9be0497",
+      "pr": 2790
+    },
+    {
+      "head": "2738e34aa1cdbcc53b6c3f73b8c0db63cb99ec2f",
+      "pr": 2791
+    },
+    {
+      "head": "678fb80e7de5876858af574afa712e54d51488ad",
+      "pr": 2793
+    },
+    {
+      "head": "3d1ab78edb7654a247b6e411ae925f80044ad759",
+      "pr": 2794
+    },
+    {
+      "head": "f25079ae8cdc4b7fadbfff9cb898c7e3972ff81b",
+      "pr": 2795
+    },
+    {
+      "head": "1cf658584845d84099c27536a4b4aa363c8ba2c7",
+      "pr": 2796
+    },
+    {
+      "head": "9c61298f95b00fcfead85e6e38e32413e6c8f1be",
+      "pr": 2797
+    },
+    {
+      "head": "81e088e862ac9697dd70cd3e78d7ac9733477a7c",
+      "pr": 2798
+    },
+    {
+      "head": "0d5aba02346d37c77b59ce3ae499305c8b3dbf04",
+      "pr": 2799
+    },
+    {
+      "head": "61ed04448eebbacbe57e64d019e478b1e80cf38b",
+      "pr": 2800
+    },
+    {
+      "head": "6c7f725ee20e76e8d360f2bde58a252bdd334372",
+      "pr": 2801
+    },
+    {
+      "head": "a76eaa27e7a4b02190061a6a3128d54ff68ef281",
+      "pr": 2802
+    },
+    {
+      "head": "54a32e196c6ee803e087af5f6aa9c4b7b4496958",
+      "pr": 2803
+    },
+    {
+      "head": "478fe33ad90a20be86fa6f2e3f95e711b6e0e441",
+      "pr": 2804
+    },
+    {
+      "head": "f6935cc0b9e8d83ce6867ff0cc18eaa99bcfc1d3",
+      "pr": 2805
+    },
+    {
+      "head": "59cfce28f9c465f7b62ffe3d90c5ed2f5e430cb6",
+      "pr": 2806
+    },
+    {
+      "head": "a8ca1caf5449962375ca46bb4a3266b5db65ee42",
+      "pr": 2807
+    },
+    {
+      "head": "6436f92468fc425aa5099fb394d7732ab53dea59",
+      "pr": 2808
+    },
+    {
+      "head": "377ef057a4f32b00a8d18dc76aad66bd4f07e9c3",
+      "pr": 2809
+    },
+    {
+      "head": "0c3854fd2d684a4a96a05f06fed723775a647e97",
+      "pr": 2810
+    },
+    {
+      "head": "ff9855334f30129cf7885998d4d83d1f8510b16a",
+      "pr": 2811
+    },
+    {
+      "head": "197b978a594512233304dd806c8e3c9e017fb5d9",
+      "pr": 2812
+    },
+    {
+      "head": "e7f1f2f6987278a1d527891ed28468f14069f223",
+      "pr": 2813
+    },
+    {
+      "head": "f89d5ab039875159ebdeb44da0d759477dbcd8e2",
+      "pr": 2814
+    },
+    {
+      "head": "6fb82c99109b0b2fba30db5ace1e54133855cf64",
+      "pr": 2815
     }
   ],
-  "next_batch": 534,
+  "next_batch": 535,
   "version": 1
 }
