@@ -247,6 +247,10 @@ def test_public_etags_revalidate(client):
 
     assert first.headers["cache-control"] == "public, max-age=0, must-revalidate"
     assert cached.status_code == 304 and cached.content == b""
+    weakened = client.get(
+        "/v1/public/job-lists", headers={"If-None-Match": f'"other", W/{first.headers["etag"]}'}
+    )
+    assert weakened.status_code == 304
 
 
 def test_the_credit_is_absent_until_both_halves_are_set(client, set_config):
