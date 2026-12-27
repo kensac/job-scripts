@@ -266,14 +266,11 @@ def _sweep_must_leave(user_id: int, answer: dict) -> bool:
     # it apart from an answer nobody has drafted or touched.
     if answer["draft"] is not None or answer["turns"]:
         return True
-    return bool(
-        db.query_one(
-            "SELECT 1 FROM tasks WHERE kind = 'application_draft' "
-            "AND status IN ('pending','running','awaiting_batch','waiting') "
-            "AND (payload->>'user_id')::bigint = %s "
-            "AND (payload->>'job_id')::bigint = %s LIMIT 1",
-            (user_id, answer["job_id"]),
+    return (
+        task_admission.in_flight(
+            "application_draft", {"user_id": user_id, "job_id": answer["job_id"]}
         )
+        is not None
     )
 
 
