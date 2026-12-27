@@ -313,7 +313,7 @@ def list_jobs(
         params["sources"] = wanted_sources
     if q:
         ledger_filters.append(
-            "(url LIKE %(q)s OR company LIKE %(q)s OR job_title LIKE %(q)s OR reason LIKE %(q)s)"
+            "(url ILIKE %(q)s OR company ILIKE %(q)s OR job_title ILIKE %(q)s OR reason ILIKE %(q)s)"
         )
         params["q"] = db.contains_pattern(q)
     if config:
