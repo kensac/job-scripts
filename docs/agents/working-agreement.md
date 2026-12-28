@@ -90,18 +90,19 @@ Actions settings, or label events stop starting the queue (each run ends in
 The queue is its own project, [kensac/merge-queue](https://github.com/kensac/merge-queue),
 a GitHub Action that `.github/workflows/merge-queue.yml` calls, pinned by
 commit. Its design and policies are in that repository's
-`merge_queue/__init__.py` and README; this repository's configuration is
+`docs/design.md` and README; this repository's configuration is
 `.github/merge-queue.toml`. A change to how the queue behaves is a pull
 request there, then a bump of the pinned commit here (a workflow change, so
 merged directly). CI's `Merge queue wiring` step runs the queue's own setup
 check at the pinned commit, so a change here that would stop the queue fails
 its pull request. Any run can be previewed without changing anything, from
-the root of a checkout of this repository with a clone of the queue beside
-it, checked out at the pinned commit so the preview runs what the queue runs:
+the root of a checkout of this repository, with Go installed. The command
+runs the pinned commit, so the preview is what the queue would do:
 
 ```
-git -C ../merge-queue checkout "$(grep -oP 'kensac/merge-queue@\K[0-9a-f]{40}' .github/workflows/merge-queue.yml)"
-PYTHONPATH=../merge-queue python3 -P -m merge_queue run --dry-run [--assume-labelled 1628,1635]
+queue=$(sed -n 's/.*kensac\/merge-queue@\([0-9a-f]*\).*/\1/p' .github/workflows/merge-queue.yml | head -1)
+GITHUB_REPOSITORY=kensac/job-scripts GITHUB_TOKEN=$(gh auth token) \
+  go run github.com/kensac/merge-queue/v2/cmd/merge-queue@$queue run --dry-run [--assume-labelled 1628,1635]
 ```
 
 ## Your own worktree
