@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "2e17c2732c5e5a8abd39a2aca9664f5db5df8894",
-      "branch": "merge-queue/batch-537",
-      "commits": {
-        "2871": "27e5edc6be5d91346e11b84abe48cdfefaf100a6"
-      },
-      "created_at": "2026-12-29T12:04:53+00:00",
-      "head": "27e5edc6be5d91346e11b84abe48cdfefaf100a6",
-      "id": 537,
-      "prs": [
-        2871
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "8d670d5e764c3cac",
-  "dashboard_times_digest": "88fad3411d8e9057",
-  "dashboard_written_at": "2026-12-29T12:04:53+00:00",
-  "entries": {
-    "2871": {
-      "batch_limit": null,
-      "comment_id": 8184872009,
-      "enqueued_at": "2026-12-29T12:04:53+00:00",
-      "head": "ca8b02d6f47d3d7a4798aec12941a7782b68c757",
-      "own_checks_superseded": true,
-      "pr": 2871,
-      "priority": 0,
-      "status_digest": "1aefa18ff6910e53"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "6beda36f3ed35c87",
+  "dashboard_times_digest": "ca91d2da0779a817",
+  "dashboard_written_at": "2026-12-29T12:07:13+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -4457,13 +4431,20 @@
       "queued_at": "2026-12-28T05:57:32+00:00",
       "tested_since": "2026-12-28T05:57:32+00:00",
       "title": "Preview the merge queue with the command it has now"
+    },
+    {
+      "at": "2026-12-29T12:07:13+00:00",
+      "author": "renovate-hetzner",
+      "batch": 537,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2871,
+      "queued_at": "2026-12-29T12:04:53+00:00",
+      "tested_since": "2026-12-29T12:04:53+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
-    {
-      "head": "ad54670cae14bddec5c592e1bf60785b6d55b0b0",
-      "pr": 2748
-    },
     {
       "head": "17a34e031136b472e7c7a57c400783b0f0d1b0a5",
       "pr": 2749
@@ -4859,6 +4840,10 @@
     {
       "head": "c266eb2f5f6ef2d6b66f75a6ad08210b98f5beea",
       "pr": 2869
+    },
+    {
+      "head": "ca8b02d6f47d3d7a4798aec12941a7782b68c757",
+      "pr": 2871
     }
   ],
   "next_batch": 538,
