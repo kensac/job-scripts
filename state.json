@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "0988895d35bcd367e96d5640e0116e8185965487",
-      "branch": "merge-queue/batch-539",
-      "commits": {
-        "2875": "102603cadde902e821f8ce216310662d59820da8"
-      },
-      "created_at": "2026-12-30T14:10:34+00:00",
-      "head": "102603cadde902e821f8ce216310662d59820da8",
-      "id": 539,
-      "prs": [
-        2875
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "bcbb2d893a85fbf0",
-  "dashboard_times_digest": "139d7a3ec0ea8c51",
-  "dashboard_written_at": "2026-12-30T14:10:34+00:00",
-  "entries": {
-    "2875": {
-      "batch_limit": null,
-      "comment_id": 8223527077,
-      "enqueued_at": "2026-12-30T14:10:34+00:00",
-      "head": "9c019220f1ca3df056500ce2b67f62cfb5ef31fe",
-      "own_checks_superseded": true,
-      "pr": 2875,
-      "priority": 0,
-      "status_digest": "ecbcc0bc117ec3eb"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "c9c7f7812b373711",
+  "dashboard_times_digest": "41dabde46546f872",
+  "dashboard_written_at": "2026-12-30T14:13:10+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -4479,13 +4453,20 @@
       "queued_at": "2026-12-30T05:13:53+00:00",
       "tested_since": "2026-12-30T05:13:53+00:00",
       "title": "Update dependency @radix-ui/react-popover to v1.5.1"
+    },
+    {
+      "at": "2026-12-30T14:13:10+00:00",
+      "author": "renovate-hetzner",
+      "batch": 539,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2875,
+      "queued_at": "2026-12-30T14:10:34+00:00",
+      "tested_since": "2026-12-30T14:10:34+00:00",
+      "title": "Update dependency fastapi to v0.169.0"
     }
   ],
   "landed": [
-    {
-      "head": "5cac13d101ec6c8d8d43f47d9f7b479a5d9b001b",
-      "pr": 2750
-    },
     {
       "head": "e90cee1a3292697f2c3b481dd5680b638db55534",
       "pr": 2751
@@ -4881,6 +4862,10 @@
     {
       "head": "bacbd18edb9a820a611d382daa06456a62d85553",
       "pr": 2873
+    },
+    {
+      "head": "9c019220f1ca3df056500ce2b67f62cfb5ef31fe",
+      "pr": 2875
     }
   ],
   "next_batch": 540,
