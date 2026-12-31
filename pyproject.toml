@@ -61,7 +61,7 @@ dependencies = [
     "pypdf==7.4.2",
     "boto3==1.45.8",
     "scikit-learn==1.10.0",
-    "numpy==2.5.5",
+    "numpy==2.6.0",
 ]
 
 [dependency-groups]
