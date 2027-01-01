@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "3ef07221d7cb9de3fc469f94822353c5c08ad918",
-      "branch": "merge-queue/batch-552",
-      "commits": {
-        "2901": "ca13cbca2186f6db3ae290f022227e2824102eaf"
-      },
-      "created_at": "2027-01-01T21:11:32+00:00",
-      "head": "ca13cbca2186f6db3ae290f022227e2824102eaf",
-      "id": 552,
-      "prs": [
-        2901
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "a3bb979bc004beeb",
-  "dashboard_times_digest": "7eb742619a2bf71b",
-  "dashboard_written_at": "2027-01-01T21:11:32+00:00",
-  "entries": {
-    "2901": {
-      "batch_limit": null,
-      "comment_id": 8291037483,
-      "enqueued_at": "2027-01-01T21:11:32+00:00",
-      "head": "bac1831b8725bdd43500b417321a7fd76c20a25f",
-      "own_checks_superseded": true,
-      "pr": 2901,
-      "priority": 0,
-      "status_digest": "a2d998bdf8f6c1e0"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "f5290a36a9551f39",
+  "dashboard_times_digest": "c011b4791fdbe5ff",
+  "dashboard_written_at": "2027-01-01T21:13:42+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -4622,13 +4596,20 @@
       "queued_at": "2027-01-01T17:14:08+00:00",
       "tested_since": "2027-01-01T17:14:08+00:00",
       "title": "Update dependency fastapi to v0.170.3"
+    },
+    {
+      "at": "2027-01-01T21:13:42+00:00",
+      "author": "renovate-hetzner",
+      "batch": 552,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2901,
+      "queued_at": "2027-01-01T21:11:32+00:00",
+      "tested_since": "2027-01-01T21:11:32+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
-    {
-      "head": "73b945d401e0367ad7c78903474ff961af5c18bb",
-      "pr": 2765
-    },
     {
       "head": "569e3feb5486b7f5fec34307b51054ace507e954",
       "pr": 2766
@@ -5024,6 +5005,10 @@
     {
       "head": "816737560fe75c2e88bc1dc673747081795e5b61",
       "pr": 2899
+    },
+    {
+      "head": "bac1831b8725bdd43500b417321a7fd76c20a25f",
+      "pr": 2901
     }
   ],
   "next_batch": 553,
