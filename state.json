@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "c0ccc86bd885339e0c870fd89464c6ce58ae51ac",
-      "branch": "merge-queue/batch-551",
-      "commits": {
-        "2899": "3ef07221d7cb9de3fc469f94822353c5c08ad918"
-      },
-      "created_at": "2027-01-01T17:14:08+00:00",
-      "head": "3ef07221d7cb9de3fc469f94822353c5c08ad918",
-      "id": 551,
-      "prs": [
-        2899
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "f9d9709acdccf84e",
-  "dashboard_times_digest": "c021b85b208146ae",
-  "dashboard_written_at": "2027-01-01T17:14:08+00:00",
-  "entries": {
-    "2899": {
-      "batch_limit": null,
-      "comment_id": 8286454986,
-      "enqueued_at": "2027-01-01T17:14:08+00:00",
-      "head": "816737560fe75c2e88bc1dc673747081795e5b61",
-      "own_checks_superseded": true,
-      "pr": 2899,
-      "priority": 0,
-      "status_digest": "cfb4bfffa277c958"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "17551fe16139af33",
+  "dashboard_times_digest": "af58444f4eedf6ef",
+  "dashboard_written_at": "2027-01-01T17:16:21+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -4611,13 +4585,20 @@
       "queued_at": "2027-01-01T16:11:59+00:00",
       "tested_since": "2027-01-01T16:11:59+00:00",
       "title": "Update dependency tsx to v4.23.18"
+    },
+    {
+      "at": "2027-01-01T17:16:21+00:00",
+      "author": "renovate-hetzner",
+      "batch": 551,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2899,
+      "queued_at": "2027-01-01T17:14:08+00:00",
+      "tested_since": "2027-01-01T17:14:08+00:00",
+      "title": "Update dependency fastapi to v0.170.3"
     }
   ],
   "landed": [
-    {
-      "head": "5fbc67b246c2af2626c7450497369402d994f037",
-      "pr": 2764
-    },
     {
       "head": "73b945d401e0367ad7c78903474ff961af5c18bb",
       "pr": 2765
@@ -5013,6 +4994,10 @@
     {
       "head": "2957e0925631ca6357117f8e85b111f43e9c471b",
       "pr": 2897
+    },
+    {
+      "head": "816737560fe75c2e88bc1dc673747081795e5b61",
+      "pr": 2899
     }
   ],
   "next_batch": 552,
