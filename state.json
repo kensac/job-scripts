@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "987d064da94e191a0aeb039c1ce66a425e7e7bbf",
-      "branch": "merge-queue/batch-548",
-      "commits": {
-        "2893": "f110d8796c02a3135b911310b7025ead5148df50"
-      },
-      "created_at": "2027-01-01T13:19:39+00:00",
-      "head": "f110d8796c02a3135b911310b7025ead5148df50",
-      "id": 548,
-      "prs": [
-        2893
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6c390d6c6d8184eb",
-  "dashboard_times_digest": "5af3349ebfc887c6",
-  "dashboard_written_at": "2027-01-01T13:19:39+00:00",
-  "entries": {
-    "2893": {
-      "batch_limit": null,
-      "comment_id": 8281890093,
-      "enqueued_at": "2027-01-01T13:19:39+00:00",
-      "head": "19f08100a21d3265c9cb61d8cdf765ea5155fc76",
-      "own_checks_superseded": true,
-      "pr": 2893,
-      "priority": 0,
-      "status_digest": "bd3ea62040de54de"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "0ad26711bcb50b12",
+  "dashboard_times_digest": "7be68540a54558bf",
+  "dashboard_written_at": "2027-01-01T13:22:23+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -4578,13 +4552,20 @@
       "queued_at": "2027-01-01T13:14:58+00:00",
       "tested_since": "2027-01-01T13:14:58+00:00",
       "title": "Update dependency posthog to v8.21.0"
+    },
+    {
+      "at": "2027-01-01T13:22:23+00:00",
+      "author": "renovate-hetzner",
+      "batch": 548,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2893,
+      "queued_at": "2027-01-01T13:19:39+00:00",
+      "tested_since": "2027-01-01T13:19:39+00:00",
+      "title": "Update dependency posthog-js to v1.467.15"
     }
   ],
   "landed": [
-    {
-      "head": "24df9e484f5baafccfdd407631b23b6021c6919d",
-      "pr": 2760
-    },
     {
       "head": "58e75de0bb6f026d7792a8f5941938033851dfb5",
       "pr": 2762
@@ -4980,6 +4961,10 @@
     {
       "head": "4b110ab0bef857ac4bbe5a3ac3b9c9eda63becd1",
       "pr": 2891
+    },
+    {
+      "head": "19f08100a21d3265c9cb61d8cdf765ea5155fc76",
+      "pr": 2893
     }
   ],
   "next_batch": 549,
