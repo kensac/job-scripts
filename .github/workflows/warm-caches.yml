@@ -1,0 +1,61 @@
+# Saves the dependency caches where every pull request can read them.
+#
+# A cache is readable from the branch that saved it and from branches based
+# on it, so only one saved on main serves every pull request. CI saved them
+# on main when a merge was a push that started CI. The merge queue lands with
+# the workflow token, which starts no workflow, so since it took over nothing
+# has run on main: each pull request's first run found no cache, downloaded
+# every Python and npm package, and saved its own copy (139 MB of uv, up to
+# 220 MB of npm, per pull request, against a 10 GB limit for the repository).
+#
+# The queue dispatches this after it lands (.github/merge-queue.toml). A job
+# whose cache already exists restores it and saves nothing.
+name: Warm caches
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The keys come from the actions' inputs and the lockfiles, so each job
+  # here uses the inputs its ci.yml job does. A job that drifts from ci.yml
+  # saves a cache no run reads, and the pull requests go back to missing.
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+
+  node:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: extension
+            lockfiles: extension/package-lock.json
+            install: npm --prefix extension ci
+          - job: web
+            lockfiles: |
+              web/package-lock.json
+              packages/api-client/package-lock.json
+            install: npm --prefix packages/api-client ci && npm --prefix web ci
+          - job: api-client
+            lockfiles: packages/api-client/package-lock.json
+            install: npm --prefix packages/api-client ci
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: ${{ matrix.lockfiles }}
+      - run: ${{ matrix.install }}

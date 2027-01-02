@@ -45,8 +45,9 @@ sources = ["branch", "rulesets"]
 # latest runs on main are what one batch costs in runner slots.
 workflows = ["ci.yml", "gitleaks.yml"]
 # A fast-forward made with the workflow token starts no workflow, so the
-# queue dispatches the image build after landing.
-after_land_dispatch = ["build-push-ghcr.yml"]
+# queue dispatches the image build after landing, and the workflow that
+# saves the dependency caches on main, where pull requests can read them.
+after_land_dispatch = ["build-push-ghcr.yml", "warm-caches.yml"]
 # A batch is built on the candidate of the batch before it, so a later batch
 # that passed has tested every earlier one's changes too. Land through it at
 # once instead of waiting for the earlier batches' own runs. Branch

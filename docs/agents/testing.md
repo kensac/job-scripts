@@ -302,6 +302,10 @@ Worth knowing before optimising it again, measured 2026-09-11:
 | a test lane: the tests themselves | ~10 s at six shards |
 | `check` | 5-8 s |
 
+The suite has grown since: at 5,264 tests (2026-12-27) a lane spent 16 s
+before its first test and 35-60 s in its roughly 850 tests, which is what
+moved the lanes to one xdist worker per core.
+
 Two floors set the shape. **A lane pays 7-8 s before its first test**: the
 interpreter, the plugins, conftest provisioning a database, and collecting
 every case to select its own. Sharding divides the tests and nothing
@@ -340,17 +344,26 @@ A check added there should fail against a stack that lacks what it names.
 Recorded so the next attempt starts somewhere new. Each of these looked
 obviously right and was not.
 
-- **xdist inside a CI shard.** The lanes' pytest step went 31/28/26 s to
-  27/28/26 s with `-n auto` on a four-vCPU runner: four workers spend on a
-  database create, a migration and an interpreter start about what they win
-  by overlapping. It earns its keep where one process runs the WHOLE suite:
-  about half the serial time (`make test-par`).
+- **xdist inside a CI shard, while a shard was small.** At about 200 tests
+  a lane the pytest step went 31/28/26 s to 27/28/26 s with `-n auto` on a
+  four-vCPU runner: four workers spent on a database create, a migration and
+  an interpreter start about what they won by overlapping. The answer
+  depends on the size of a lane, so measure again rather than read it here:
+  at about 850 tests a lane the serial step took 48-79 s (2026-12-27), and
+  the lanes run `-n auto`.
 - **`synchronous_commit = off` on the test database.** 139 tests took
   7.90 s and 8.06 s with it on, 9.39 s and 8.41 s with it off. The time is
   round trips, not WAL flushes. `fsync = off` did nothing to the old
   truncate-everything reset either.
 - **Caching `.venv`.** `uv sync --frozen` is already 1 s with setup-uv's
   cache enabled.
+  That holds only when the cache is found. A cache is readable from the
+  branch that saved it and from branches based on it, and the merge queue's
+  landing starts no workflow on main, so for a time nothing saved one there
+  and each pull request's first run downloaded everything (6-9 s) and saved
+  its own 139 MB copy. `.github/workflows/warm-caches.yml`, dispatched by
+  the queue after it lands, saves the uv and npm caches on main. Its jobs
+  must use the inputs the ci.yml jobs use, or the keys differ.
 - **Mirroring the pgvector image to GHCR** to cut the 7.7 s pull. A fork
   pull request's read-only token cannot pull a private package, and package
   visibility is not settable from the API, so it would trade five seconds
