@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "c3c7db4972ab9055000528f031d6c91dc86d984c",
-      "branch": "merge-queue/batch-555",
-      "commits": {
-        "2907": "b264d6fd2d21738d13e937f54a7cfa07c05f0099"
-      },
-      "created_at": "2027-01-02T07:13:11+00:00",
-      "head": "b264d6fd2d21738d13e937f54a7cfa07c05f0099",
-      "id": 555,
-      "prs": [
-        2907
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "890c737799a72587",
-  "dashboard_times_digest": "32b8bd3dabbde6cc",
-  "dashboard_written_at": "2027-01-02T07:13:11+00:00",
-  "entries": {
-    "2907": {
-      "batch_limit": null,
-      "comment_id": 8301538945,
-      "enqueued_at": "2027-01-02T07:13:11+00:00",
-      "head": "b21e9c73c1a0a30258fdc21c85771cc99480f1b8",
-      "own_checks_superseded": true,
-      "pr": 2907,
-      "priority": 0,
-      "status_digest": "2261c967821e1183"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "d1ba7b19c04ed8cc",
+  "dashboard_times_digest": "6f318b570bdf0c89",
+  "dashboard_written_at": "2027-01-02T07:15:38+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -4655,13 +4629,20 @@
       "queued_at": "2027-01-02T00:13:07+00:00",
       "tested_since": "2027-01-02T00:13:07+00:00",
       "title": "Update dependency fastapi to v0.170.4"
+    },
+    {
+      "at": "2027-01-02T07:15:38+00:00",
+      "author": "renovate-hetzner",
+      "batch": 555,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2907,
+      "queued_at": "2027-01-02T07:13:11+00:00",
+      "tested_since": "2027-01-02T07:13:11+00:00",
+      "title": "Update dependency lucide-react to v1.97.0"
     }
   ],
   "landed": [
-    {
-      "head": "1f6d84fd0fd33827106a31c2e978b419ae192969",
-      "pr": 2768
-    },
     {
       "head": "e4ec52dcb97163fa98cbf336f24a483843522022",
       "pr": 2769
@@ -5057,6 +5038,10 @@
     {
       "head": "591c914bd82a8a6c8e5e9f46f405d91b45f109f0",
       "pr": 2905
+    },
+    {
+      "head": "b21e9c73c1a0a30258fdc21c85771cc99480f1b8",
+      "pr": 2907
     }
   ],
   "next_batch": 556,
